@@ -1,0 +1,38 @@
+; {{EXPECT: STATUS = IMPULSE_VM_OK}}
+; {{EXPECT: COLLECT_0 = [0.0, 0.0, 0.0, 0.0]}}
+; {{EXPECT: COLLECT_1 = [200.0, 50.0, 300.0, null]}}
+; Regression vector for Finding #2 (seed 20327761):
+; When a morsel body contains both non-accum scatter_min and non-accum scatter_add
+; targeting the same f64 vector sink V1, the pre-scan follows program order so the
+; later non-accum scatter_add initializes V1 to all-valid 0.0 (not null).
+
+.data
+  .domain 0 name="User" count=4 width=u16
+  .domain 1 name="Item" count=3 width=u16
+  .relation 0 name="BOUGHT" src_dom=0 tgt_dom=1
+  .csr_inline rel=0 offsets=[0, 1, 2, 3, 3] targets=[1, 1, 1]
+  .csc_inline rel=0 offsets=[0, 0, 3, 3] sources=[0, 1, 2]
+  .edge_attr rel=0 attr=0 name="amt" type=f64 values=[200.0, 50.0, 300.0]
+  .param 0 type=f64_vec values=[1.0, 1.0, 1.0, 1.0]
+
+.code
+  FSEED.single_imm    F0, lo=1, hi=1
+  LOAD_CONST.f64.ext  R0, 20.0
+  LOAD_PARAM.vec      V1, param=0, type=f64
+  LOAD_PARAM.vec      V2, param=0, type=f64
+
+  ; V1 has scatter_min followed by non-accum scatter_add (pre-scan resets V1 to 0.0 valid);
+  ; V2 has scatter_add followed by non-accum scatter_min (pre-scan resets V2 to null).
+  WALK_MORSEL.rev F0, rel=0
+    GATHER_EDGE_ATTR                 M4, M2, rel=0, attr=0
+    VEC_CMP.gt.scalar                M5, M4, R0
+    SET_CONVERT.b2f                  MF1, M5
+    MORSEL_COMMIT.scatter_min.mask   V1, M0, M4, MF1
+    MORSEL_COMMIT.scatter_add.mask   V1, M0, M0, MF1
+    MORSEL_COMMIT.scatter_add.mask   V2, M0, M0, MF1
+    MORSEL_COMMIT.scatter_min.mask   V2, M0, M4, MF1
+  MORSEL_END
+
+  COLLECT.vec V1, out=0
+  COLLECT.vec V2, out=1
+  HALT
