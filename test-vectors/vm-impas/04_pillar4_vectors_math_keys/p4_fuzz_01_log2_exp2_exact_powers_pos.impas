@@ -1,0 +1,19 @@
+; {{EXPECT: STATUS = IMPULSE_VM_OK}}
+; {{EXPECT: COLLECT_0 = [-2.0, 0.0, 3.0, null]}}
+; Regression vector for Finding #1 (seed 20389885):
+; VEC_MATH_EXP_LOG.log2 uses exact power-of-2 exponent extraction in Java
+; (ImpulseMath.log2), matching OCaml/C++ libm log2 on exact powers of 2
+; and passing STABLE_CHECK.vec_l1 with eps=0.0.
+
+.data
+  .domain 0 name="Node" count=4 width=u32
+  .param 0 type=f64_vec values=[-2.0, 0.0, 3.0, null]
+
+.code
+  LOAD_CONST.f64.ext      R0, 0.0
+  LOAD_PARAM.vec          V0, param=0, type=f64
+  VEC_MATH_EXP_LOG.exp2   V1, V0
+  VEC_MATH_EXP_LOG.log2   V2, V1
+  STABLE_CHECK.vec_l1     R0, V0, V2
+  COLLECT.vec             V2, out=0
+  HALT
