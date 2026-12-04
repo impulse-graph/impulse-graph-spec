@@ -155,7 +155,7 @@ let all_opcode_meta : opcode_meta list = [
   { op = OP_WALK; code = 0x30; name = "OP_WALK"; mnemonic = "WALK"; pillar = 3; allowed_flags = 0x5; valid_subop_mask = 0x03FF; morsel_role = Morsel_forbidden };
   { op = OP_WALK_FILTERED; code = 0x31; name = "OP_WALK_FILTERED"; mnemonic = "WALK_FILTERED"; pillar = 3; allowed_flags = 0x5; valid_subop_mask = 0xFFFF; morsel_role = Morsel_forbidden };
   { op = OP_DEGREE; code = 0x33; name = "OP_DEGREE"; mnemonic = "DEGREE"; pillar = 3; allowed_flags = 0x1; valid_subop_mask = 0x003F; morsel_role = Morsel_forbidden };
-  { op = OP_SPMV; code = 0x34; name = "OP_SPMV"; mnemonic = "SPMV"; pillar = 3; allowed_flags = 0x7; valid_subop_mask = 0x01FF; morsel_role = Morsel_forbidden };
+  { op = OP_SPMV; code = 0x34; name = "OP_SPMV"; mnemonic = "SPMV"; pillar = 3; allowed_flags = 0x7; valid_subop_mask = 0xFFFF; morsel_role = Morsel_forbidden };
   { op = OP_WALK_MORSEL; code = 0x35; name = "OP_WALK_MORSEL"; mnemonic = "WALK_MORSEL"; pillar = 3; allowed_flags = 0x1; valid_subop_mask = 0x000F; morsel_role = Morsel_header };
   { op = OP_FILTER_MORSEL; code = 0x36; name = "OP_FILTER_MORSEL"; mnemonic = "FILTER_MORSEL"; pillar = 3; allowed_flags = 0x0; valid_subop_mask = 0x0001; morsel_role = Morsel_header };
   { op = OP_MORSEL_COMMIT; code = 0x37; name = "OP_MORSEL_COMMIT"; mnemonic = "MORSEL_COMMIT"; pillar = 3; allowed_flags = 0x7; valid_subop_mask = 0x03FF; morsel_role = Morsel_commit_only };
@@ -1145,6 +1145,13 @@ module Subop = struct
       | FwdMinMax
       | FwdFirstSrc
       | FwdArgminPlus
+      | FwdMinPlusFixpoint
+      | RevMinPlusFixpoint
+      | FwdMaxPlusFixpoint
+      | RevMaxPlusFixpoint
+      | FwdMinPlusDag
+      | RevMinPlusDag
+      | FwdMaxPlusDag
 
     let to_int : t -> int = function
       | FwdPlusTimes -> 0
@@ -1156,6 +1163,13 @@ module Subop = struct
       | FwdMinMax -> 6
       | FwdFirstSrc -> 7
       | FwdArgminPlus -> 8
+      | FwdMinPlusFixpoint -> 9
+      | RevMinPlusFixpoint -> 10
+      | FwdMaxPlusFixpoint -> 11
+      | RevMaxPlusFixpoint -> 12
+      | FwdMinPlusDag -> 13
+      | RevMinPlusDag -> 14
+      | FwdMaxPlusDag -> 15
 
     let of_int : int -> t option = function
       | 0 -> Some FwdPlusTimes
@@ -1167,6 +1181,13 @@ module Subop = struct
       | 6 -> Some FwdMinMax
       | 7 -> Some FwdFirstSrc
       | 8 -> Some FwdArgminPlus
+      | 9 -> Some FwdMinPlusFixpoint
+      | 10 -> Some RevMinPlusFixpoint
+      | 11 -> Some FwdMaxPlusFixpoint
+      | 12 -> Some RevMaxPlusFixpoint
+      | 13 -> Some FwdMinPlusDag
+      | 14 -> Some RevMinPlusDag
+      | 15 -> Some FwdMaxPlusDag
       | _ -> None
   end
 

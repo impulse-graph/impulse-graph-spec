@@ -198,7 +198,8 @@ In `.imps` **v0.11 (`header.version == 0x000B`)**:
 | `0x00A0` – `0x00A7` | `CooEdgeIdOffset` | `uint64_t` | 8 Bytes | Optional 128B-aligned offset to COO canonical edge IDs (`0` $\Rightarrow$ identity $e = i$). |
 | `0x00A8` – `0x00AF` | `CooEdgeIdBytes` | `uint64_t` | 8 Bytes | Byte size (`0` when identity, else `EdgeCount * EdgeIndexWidth`). |
 | `0x00B0` | `CooOrder` | `uint8_t` | 1 Byte | `0=UNSORTED`, `1=SRC`, `2=SRC_TGT`, `3=TGT`, `4=TGT_SRC`. |
-| `0x00B1` – `0x00BF` | `Reserved3` | `uint8_t[15]` | 15 Bytes | Zero-filled (`0x00`). |
+| `0x00B1` – `0x00B7` | `Reserved3` | `uint8_t[7]` | 7 Bytes | Zero-filled (`0x00`). |
+| `0x00B8` – `0x00BF` | `CscEdgeIdOffset` | `uint64_t` | 8 Bytes | Optional 128B-aligned absolute file offset to CSC-to-CSR canonical edge IDs (`0` if absent; gated by `IMPULSE_SECTION_FEAT_CSC_EDGE_IDS` = `0x400`, byte size = `EdgeCount * EdgeIndexWidth`). |
 
 3. **Relaxed Topology Presence Rule**: A non-virtual v0.11 relation with `EdgeCount > 0` MUST include at least one physical layout (`has_csr || has_csc || has_coo`). CSR is no longer mandatory when COO or CSC is present.
 4. **Backward Compatibility**: v0.11 writers emit `header.version = 0x000B` (192B relation entries). Readers MUST dispatch on `header.version` to read v0.9 (`0x0009`, 128B), v0.10 (`0x000A`, 128B), and v0.11 (`0x000B`, 192B) seamlessly.

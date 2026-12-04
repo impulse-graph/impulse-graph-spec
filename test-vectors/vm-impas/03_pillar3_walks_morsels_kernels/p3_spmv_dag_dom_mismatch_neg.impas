@@ -1,0 +1,17 @@
+; {{EXPECT: STATUS = IMPULSE_VM_ERR_DOMAIN_MISMATCH}}
+
+; Negative test for OP_SPMV.fwd_min_plus_dag (subop 13):
+; Bipartite relation (src_dom=0 != tgt_dom=1) must return IMPULSE_VM_ERR_DOMAIN_MISMATCH.
+
+.data
+  .domain 0 name="A" count=2 width=u32
+  .domain 1 name="B" count=2 width=u32
+  .relation 0 name="AB" src_dom=0 tgt_dom=1
+  .csr_inline rel=0 offsets=[0, 1, 2] targets=[0, 1]
+  .param 0 type=f64_vec values=[0.0, null]
+
+.code
+  FSEED.single_imm         F0, lo=0, hi=0
+  LOAD_PARAM.vec           V0, param=0, type=f64
+  SPMV.fwd_min_plus_dag    V1, F0, V0, rel=0, attr=0xFFFF
+  HALT

@@ -640,6 +640,13 @@ opcodes:
       6: fwd_min_max
       7: fwd_first_src
       8: fwd_argmin_plus
+      9: fwd_min_plus_fixpoint
+      10: rev_min_plus_fixpoint
+      11: fwd_max_plus_fixpoint
+      12: rev_max_plus_fixpoint
+      13: fwd_min_plus_dag
+      14: rev_min_plus_dag
+      15: fwd_max_plus_dag
 
   - code: 0x35
     name: OP_WALK_MORSEL

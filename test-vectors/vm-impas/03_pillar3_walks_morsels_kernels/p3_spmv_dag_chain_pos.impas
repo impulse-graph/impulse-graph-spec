@@ -1,0 +1,44 @@
+; {{EXPECT: STATUS = IMPULSE_VM_OK}}
+; {{EXPECT: COLLECT_0 = [10, 11, 12, 13]}}
+; {{EXPECT: COLLECT_1 = [10, 11, null, null]}}
+; {{EXPECT: COLLECT_2 = [-6, -5, -3, 0]}}
+; {{EXPECT: COLLECT_3 = [1]}}
+
+; Second positive test for OP_SPMV DAG subops 13..15 on a 4-node chain 0->1->2->3:
+; Tests unweighted fwd_min_plus_dag, masked fwd_max_plus_dag, weighted rev_min_plus_dag,
+; and rev_min_plus_dag.scalar with ZF=1 (no updates).
+
+.data
+  .domain 0 name="Pin" count=4 width=u32
+  .relation 0 name="CHAIN" src_dom=0 tgt_dom=0
+  .csr_inline rel=0 offsets=[0, 1, 2, 3, 3] targets=[1, 2, 3]
+  .edge_attr rel=0 attr=0 name="neg_w" type=f64 values=[-1.0, -2.0, -3.0]
+  .param 0 type=f64_vec values=[10.0, null, null, null]
+  .param 1 type=f64_vec values=[null, null, null, 0.0]
+
+.code
+  LOAD_CONST.f64.ext       R2, 10.0
+  FSEED.single_imm         F0, lo=0, hi=0         ; {0}
+  FSEED.single_imm         F1, lo=3, hi=0         ; {3}
+  INIT_DOMAIN_SPAN         F3, dom=0              ; {0, 1, 2, 3}
+  FSEED.single_imm         F4, lo=2, hi=0         ; {2}
+  SET_OP.diff              F2, F3, F4             ; {0, 1, 3} (excludes 2)
+
+  LOAD_PARAM.vec           V0, param=0, type=f64
+  LOAD_PARAM.vec           V1, param=1, type=f64
+
+  SPMV.fwd_min_plus_dag         V2, F0, V0, rel=0, attr=0xFFFF
+  SPMV.fwd_max_plus_dag.mask    V3, F0, V0, F2, rel=0, attr=0xFFFF
+  SPMV.rev_min_plus_dag         V4, F1, V1, rel=0, attr=0
+  SPMV.rev_min_plus_dag.scalar  V5, F1, R2, rel=0, attr=0xFFFF
+  JCC.jz                   L_zf
+  LOAD_CONST.i64.ext       R3, 0
+  JMP                      L_end
+L_zf:
+  LOAD_CONST.i64.ext       R3, 1
+L_end:
+  COLLECT.vec              V2, out=0
+  COLLECT.vec              V3, out=1
+  COLLECT.vec              V4, out=2
+  COLLECT.scalar           R3, out=3
+  HALT
