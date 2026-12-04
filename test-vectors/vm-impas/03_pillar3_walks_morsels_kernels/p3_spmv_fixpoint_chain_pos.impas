@@ -1,0 +1,37 @@
+; {{EXPECT: STATUS = IMPULSE_VM_OK}}
+; {{EXPECT: COLLECT_0 = [0, 1, 2, 3]}}
+; {{EXPECT: COLLECT_1 = [0, 1, 2, 3]}}
+; {{EXPECT: COLLECT_2 = [3, 2, 1, 0]}}
+; {{EXPECT: COLLECT_3 = [3, 2, 1, 0]}}
+
+; Second positive test vector (2-file coverage) for OP_SPMV fixpoint subops 9..12:
+; Unweighted 4-node chain 0->1->2->3 with in-place dst == s2 aliasing and u16 domain width.
+
+.data
+  .domain 0 name="Node" count=4 width=u16
+  .relation 0 name="NEXT" src_dom=0 tgt_dom=0
+  .csr_inline rel=0 offsets=[0, 1, 2, 3, 3] targets=[1, 2, 3]
+  .param 0 type=f64_vec values=[0.0, null, null, null]
+  .param 1 type=f64_vec values=[null, null, null, 0.0]
+
+.code
+  FSEED.single_imm          F0, lo=0, hi=0
+  FSEED.single_imm          F1, lo=3, hi=0
+
+  LOAD_PARAM.vec            V0, param=0, type=f64
+  SPMV.fwd_min_plus_fixpoint V0, F0, V0, rel=0, attr=0xFFFF
+
+  LOAD_PARAM.vec            V1, param=0, type=f64
+  SPMV.fwd_max_plus_fixpoint V1, F0, V1, rel=0, attr=0xFFFF
+
+  LOAD_PARAM.vec            V2, param=1, type=f64
+  SPMV.rev_min_plus_fixpoint V2, F1, V2, rel=0, attr=0xFFFF
+
+  LOAD_PARAM.vec            V3, param=1, type=f64
+  SPMV.rev_max_plus_fixpoint V3, F1, V3, rel=0, attr=0xFFFF
+
+  COLLECT.vec               V0, out=0
+  COLLECT.vec               V1, out=1
+  COLLECT.vec               V2, out=2
+  COLLECT.vec               V3, out=3
+  HALT
