@@ -332,6 +332,13 @@ public final class ImpulseIsaTables {
     public static final int SUBOP_SPMV_FWD_MIN_MAX = 6;
     public static final int SUBOP_SPMV_FWD_FIRST_SRC = 7;
     public static final int SUBOP_SPMV_FWD_ARGMIN_PLUS = 8;
+    public static final int SUBOP_SPMV_FWD_MIN_PLUS_FIXPOINT = 9;
+    public static final int SUBOP_SPMV_REV_MIN_PLUS_FIXPOINT = 10;
+    public static final int SUBOP_SPMV_FWD_MAX_PLUS_FIXPOINT = 11;
+    public static final int SUBOP_SPMV_REV_MAX_PLUS_FIXPOINT = 12;
+    public static final int SUBOP_SPMV_FWD_MIN_PLUS_DAG = 13;
+    public static final int SUBOP_SPMV_REV_MIN_PLUS_DAG = 14;
+    public static final int SUBOP_SPMV_FWD_MAX_PLUS_DAG = 15;
     public static final int SUBOP_WALK_MORSEL_FWD = 0;
     public static final int SUBOP_WALK_MORSEL_REV = 1;
     public static final int SUBOP_WALK_MORSEL_COO_FWD = 2;
@@ -674,7 +681,7 @@ public final class ImpulseIsaTables {
         register(OP_WALK, 3, 0x5, 0x03FF, MORSEL_FORBIDDEN, "OP_WALK", "WALK");
         register(OP_WALK_FILTERED, 3, 0x5, 0xFFFF, MORSEL_FORBIDDEN, "OP_WALK_FILTERED", "WALK_FILTERED");
         register(OP_DEGREE, 3, 0x1, 0x003F, MORSEL_FORBIDDEN, "OP_DEGREE", "DEGREE");
-        register(OP_SPMV, 3, 0x7, 0x01FF, MORSEL_FORBIDDEN, "OP_SPMV", "SPMV");
+        register(OP_SPMV, 3, 0x7, 0xFFFF, MORSEL_FORBIDDEN, "OP_SPMV", "SPMV");
         register(OP_WALK_MORSEL, 3, 0x1, 0x000F, MORSEL_HEADER, "OP_WALK_MORSEL", "WALK_MORSEL");
         register(OP_FILTER_MORSEL, 3, 0x0, 0x0001, MORSEL_HEADER, "OP_FILTER_MORSEL", "FILTER_MORSEL");
         register(OP_MORSEL_COMMIT, 3, 0x7, 0x03FF, MORSEL_COMMIT_ONLY, "OP_MORSEL_COMMIT", "MORSEL_COMMIT");

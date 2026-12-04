@@ -1,0 +1,37 @@
+; {{EXPECT: STATUS = IMPULSE_VM_OK}}
+; {{EXPECT: COLLECT_0 = [14, 8, 5, 52]}}
+; {{EXPECT: COLLECT_1 = [840, 7, 6, 100]}}
+; {{EXPECT: COLLECT_2 = [1, 2]}}
+
+; Regression test for non-identity CSC-to-CSR edge-ID permutation (csc_edge_id(p) != p for every edge):
+; CSR edges: e0: 0->2 (w=10), e1: 0->3 (w=100), e2: 1->0 (w=7), e3: 2->1 (w=3), e4: 3->1 (w=50)
+; CSC order: p0: 1->0 (e2), p1: 2->1 (e3), p2: 3->1 (e4), p3: 0->2 (e0), p4: 0->3 (e1)
+; Every CSC position p has csc_edge_id(p) != p, so naive fallback `return p` corrupts all 3 outputs.
+
+.data
+  .domain 0 name="Node" count=4 width=u32
+  .relation 0 name="W" src_dom=0 tgt_dom=0
+  .csr_inline rel=0 offsets=[0, 2, 3, 4, 5] targets=[2, 3, 0, 1, 1]
+  .edge_attr rel=0 attr=0 name="w" type=f64 values=[10.0, 100.0, 7.0, 3.0, 50.0]
+  .param 0 type=f64_vec values=[1.0, 2.0, 4.0, 8.0]
+
+.code
+  INIT_DOMAIN_SPAN       F0, dom=0
+  LOAD_PARAM.vec         V0, param=0, type=f64
+  LOAD_CONST.f64.ext     R0, 10.0
+
+  ; Reverse min-plus SpMV over CSC with non-identity edge IDs:
+  ; u=0: min(4+10, 8+100)=14; u=1: 1+7=8; u=2: 2+3=5; u=3: 2+50=52
+  SPMV.rev_min_plus      V1, F0, V0, rel=0, attr=0
+
+  ; Reverse plus-times SpMV over CSC with non-identity edge IDs:
+  ; u=0: 4*10 + 8*100 = 840; u=1: 1*7 = 7; u=2: 2*3 = 6; u=3: 2*50 = 100
+  SPMV.rev_plus_times    V2, F0, V0, rel=0, attr=0
+
+  ; Reverse filtered walk over CSC (w < 10.0 => e2: 1->0, e3: 2->1 => {1, 2})
+  WALK_FILTERED.rev_lt   F1, F0, R0, rel=0, attr=0
+
+  COLLECT.vec            V1, out=0
+  COLLECT.vec            V2, out=1
+  COLLECT.frontier_ids   F1, out=2
+  HALT
