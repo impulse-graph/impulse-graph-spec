@@ -897,11 +897,11 @@
 ### `0x34` — `OP_SPMV`
 * **Summary**: Unified GraphBLAS Semiring Sparse Matrix-Vector Multiplication (`V[dst] = A(rel) \otimes_{\oplus} rhs` over active frontier `F[s1]`).
 * **Encoding**:
-  - `flags:4`: `0x4` (`FLAG_ACCUM`, allowed on `subop 0..6` only; disallowed on `subop 7, 8`), `0x2` (`FLAG_SCALAR_RHS`: `s2` is `R[s2]`; use `R=1.0` on `.fwd_plus_times` or `R=0.0` on `.fwd_min_plus`/`.fwd_max_plus` for edge-only reductions!), `0x1` (`FLAG_MASKED_S3`: `F[s3]` target mask)
+  - `flags:4`: `0x4` (`FLAG_ACCUM`, allowed on `subop 0..6` only; forbidden on `subop >= 7`), `0x2` (`FLAG_SCALAR_RHS`: `s2` is `R[s2]`; use `R=1.0` on `.fwd_plus_times` or `R=0.0` on `.fwd_min_plus`/`.fwd_max_plus` for edge-only reductions!), `0x1` (`FLAG_MASKED_S3`: `F[s3]` target mask)
   - `dst`: `V[dst]`; `s1`: `F[s1]` (active source frontier); `s2`: `V[s2]` (or `R[s2]` w/ `.scalar`; `0` on `subop 7`); `s3`: `0` or `F[s3]` target mask (`.mask`)
   - `imm16_lo`: `rel_id`, `imm16_hi`: `edge_attr_id` (`0xFFFF` = unweighted topological edge weight `1` / `0` identity)
-  - `vm_flags` updated: `ZF = (active_updated_targets == 0)`.
-* **Sub-Operations (`subop:4` `0..8`)**:
+  - `vm_flags` updated: `ZF = (active_updated_targets == 0)` for `subop 0..8`; `ZF = (total_updates == 0)` for fixpoint (`9..12`) and DAG (`13..15`).
+* **Sub-Operations (`subop:4` `0..15`)**:
 
 | `subop` | Mnemonic | Logical Dir | Semiring $(\oplus, \otimes, \mathbb{0})$ | Typical Workload |
 | :--- | :--- | :--- | :--- | :--- |
@@ -914,6 +914,13 @@
 | `6` | `.fwd_min_max` | $Src \to Tgt$ | $(\min, \max, +\infty)$ | Minimax bottleneck path |
 | `7` | `.fwd_first_src` | $Src \to Tgt$ | $(\min_u, u, \text{NULL})$ (`s2=0, attr=0xFFFF`) | Deterministic BFS parent pointer (`min` `src_id` tie-break) |
 | `8` | `.fwd_argmin_plus` | $Src \to Tgt$ | $(\arg\min_u, d[u]+w, \text{NULL})$ | Writes winning predecessor `src_id` (`U32`/`U64`) for SSSP path reconstruction |
+| `9` | `.fwd_min_plus_fixpoint` | $Src \to Tgt$ | $(\min, +, +\infty)$ | Synchronous Bellman-Ford SSSP to fixpoint (`src_dom == tgt_dom`) |
+| `10` | `.rev_min_plus_fixpoint` | $Tgt \to Src$ | $(\min, +, +\infty)$ | Reverse multi-hop shortest paths to fixpoint (`src_dom == tgt_dom`) |
+| `11` | `.fwd_max_plus_fixpoint` | $Src \to Tgt$ | $(\max, +, -\infty)$ | Longest-path / critical-path relaxation to fixpoint (`src_dom == tgt_dom`) |
+| `12` | `.rev_max_plus_fixpoint` | $Tgt \to Src$ | $(\max, +, -\infty)$ | Reverse longest-path relaxation to fixpoint (`src_dom == tgt_dom`) |
+| `13` | `.fwd_min_plus_dag` | $Src \to Tgt$ | $(\min, +, +\infty)$ | Single-pass forward topological DAG shortest paths (`v > u`, `src_dom == tgt_dom`) |
+| `14` | `.rev_min_plus_dag` | $Tgt \to Src$ | $(\min, +, +\infty)$ | Single-pass reverse topological DAG shortest paths (`v > u`, `src_dom == tgt_dom`) |
+| `15` | `.fwd_max_plus_dag` | $Src \to Tgt$ | $(\max, +, -\infty)$ | Single-pass forward topological DAG longest / critical path (`v > u`, `src_dom == tgt_dom`) |
 
 * **ImpAsm Usage**:
   ```impas
@@ -922,12 +929,22 @@
   SPMV.fwd_plus_times V2, F0, V1, rel=0, attr=0xFFFF
   ; Weighted SSSP relaxation accumulating into V_dist: V_dist[v] = min(V_dist[v], V_dist[u] + e.cost)
   SPMV.fwd_min_plus.accum V0, F1, V0, rel=0, attr=0
+  ; Single-instruction Bellman-Ford fixpoint & topological DAG relaxation:
+  SPMV.fwd_min_plus_fixpoint V1, F0, V0, rel=0, attr=0
+  SPMV.fwd_min_plus_dag      V1, F0, V0, rel=0, attr=0
   ```
-* **Justification**: Replaces **9** v0.10 opcodes (`OP_MXV`, `OP_VXM`, `OP_SPARSE_MATVEC`, `OP_CSR_WALK_REDUCE_SUM`, `OP_CSR_WALK_REDUCE`, `OP_COO_WALK_REDUCE`, `OP_DENSE_WALK_REDUCE`, `OP_CSR_WALK_STATE`, `OP_DELTA_STEP_RELAX`).
+* **Justification**: Replaces **9** v0.10 opcodes (`OP_MXV`, `OP_VXM`, `OP_SPARSE_MATVEC`, `OP_CSR_WALK_REDUCE_SUM`, `OP_CSR_WALK_REDUCE`, `OP_COO_WALK_REDUCE`, `OP_DENSE_WALK_REDUCE`, `OP_CSR_WALK_STATE`, `OP_DELTA_STEP_RELAX`) and fuses Bellman-Ford fixpoint (`9..12`) and topological DAG (`13..15`) relaxation loops into single deterministic instructions.
 * **Gotchas**:
   1. **Unreached Targets & Kleene `NULL` vs Identity `0`**: For `.fwd_plus_times` without `.accum`, unreached targets receive `0.0` (`valid=1`); for `min`/`max`/`first_src` without `.accum`, unreached targets receive Kleene `NULL` (`valid=0`, representing $\pm\infty$ / unvisited) so `NODE_FILTER` / `VEC_CMP` can cleanly distinguish reached from unreached nodes!
   2. **Deterministic Multi-Threaded `PLUS_TIMES`**: Never use unordered hardware atomic `fetch_add` on floats! Use CSC target-partitioned Pull when available, or deterministic thread-partitioned / ascending-thread-ID buffer reduction on Push.
   3. **In-Place Aliasing (`V[dst] == V[s2]` in Bellman-Ford)**: Gauss-Seidel asynchronous in-place updates (`dst == s2` mutated mid-pass) depend on thread execution order! When `dst == s2`, `OP_SPMV` MUST evaluate Jacobi-style against a read-only snapshot of `V[s2]` and merge at end-of-step so `max_dop=1` and `max_dop=16` remain 100% bit-identical!
+  4. **Fixpoint (`9..12`) & DAG (`13..15`) Contract**:
+     - **Endomorphism Rule**: `rel.src_dom == rel.tgt_dom` is mandatory; otherwise traps with `IMPULSE_VM_ERR_DOMAIN_MISMATCH`.
+     - **Flag Rule**: `FLAG_ACCUM` (`0x4`) is forbidden on all `subop >= 7` (including `9..15`).
+     - **`NaN -> NULL` Canonicalization**: Initial `out[i]` is seeded from `rhs[i]` with any `NaN` canonicalized to Kleene `NULL` (`valid=0`), including unrelaxed RHS slots.
+     - **Fixpoint Cycle Guard (`9..12`)**: Runs synchronous Bellman-Ford rounds; if `iters > N` (domain cardinality), traps with `IMPULSE_VM_ERR_GAS_EXHAUSTED` (catching negative-weight cycles on `min_plus` and positive-weight cycles on `max_plus`).
+     - **Symmetric DAG Topological Invariant (`13..15`)**: Both `fwd_*_dag` (`13`, `15`) and `rev_min_plus_dag` (`14`) MUST validate `v > u` on **every** edge `(u -> v)` in `rel` scanned during the topological pass (including edges of inactive nodes `!active[u]` in `fwd_*_dag`); any edge with `v <= u` traps with `IMPULSE_VM_ERR_INVALID_OPERAND`, ensuring partially-reachable graphs are 100% symmetric and never silently hide back-edges.
+     - **Zero Flag**: `ZF = (total_updates == 0)`.
 
 ---
 

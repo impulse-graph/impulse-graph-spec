@@ -3,7 +3,7 @@
 Exhaustive M0 (Freeze & Codegen) Verification Suite for ImpulseVM v0.11.0.
 
 Covers:
-  1. isa_v0_11.yaml freeze & schema invariants (78 active + 0xFF, 449 subops)
+  1. isa_v0_11.yaml freeze & schema invariants (80 active + 0xFF, 494 subops)
   2. gen_v11_tables.py --check drift gate (OCaml, C++20, Java 25, Rust)
   3. lint_v11_gfm.py gate across all v0.11-refactor/*.md (0 errors)
   4. Exhaustive (opcode x valid_subop) assemble -> .impb -> disassemble -> re-assemble roundtrip
