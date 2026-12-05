@@ -114,6 +114,7 @@ feature_flags:
     IMPULSE_SECTION_FEAT_SIMDCOMP: "0x0000000000000010"
     IMPULSE_SECTION_FEAT_HAS_COO: "0x0000000000000100"
     IMPULSE_SECTION_FEAT_COO_EXPLICIT_EDGE_IDS: "0x0000000000000200"
+    IMPULSE_SECTION_FEAT_CSC_EDGE_IDS: "0x0000000000000400"
 
 structs:
   impulse_snapshot_header_v0_11_t:
@@ -281,8 +282,11 @@ structs:
         type: uint8
         doc: "COO physical edge ordering enum (0=UNSORTED, 1=SRC, 2=SRC_TGT, 3=TGT, 4=TGT_SRC)"
       - name: reserved3
-        type: "uint8[15]"
+        type: "uint8[7]"
         doc: "Reserved v0.11 expansion padding (0x00)"
+      - name: csc_edge_id_offset
+        type: uint64
+        doc: "Optional 128B-aligned file offset to CSC-to-CSR canonical edge IDs (0 if absent; gated by IMPULSE_SECTION_FEAT_CSC_EDGE_IDS)"
 
   impulse_attribute_descriptor_v0_11_t:
     packed: true
