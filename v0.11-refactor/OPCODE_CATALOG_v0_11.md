@@ -1095,7 +1095,7 @@
   ```
 * **Justification**: Consolidates `OP_SAMPLE_NEIGHBORS` (`0x60`) and `OP_RANDOM_WALK` (`0x61`) for `impulse-gnn` while guaranteeing exact 4-way polyglot output identity across C++, Rust, Java 25, and OCaml at any thread count.
 * **Gotchas**:
-  1. **Static Memory Bound on `.vec_wr`**: `impulse_vm_validate` rejects `subop == 1` (`.vec_wr`) whenever `V[dst]` participates in a CFG loop strongly connected component (preventing unbounded $k^{\text{iters}}$ exponential vector growth). Acyclic multi-layer GraphSAGE `[25, 10]` is legal with exact static bound; looped sampling uses `.frontier_wor` ($\le N_d$) or `.rw_step_*` (constant length).
+  1. **Static Memory Bound on `.vec_wr`**: `impulse_vm_validate` rejects `subop == 1` (`.vec_wr`) at `target_pc` iff either **(a)** `target_pc` lies on a CFG/call-graph cycle (reachable from `target_pc + len` via intraprocedural jumps and `OP_CALL -> callee`, with `OP_RET` terminal), **or (b)** `target_pc` is reachable from the callee entry of any `OP_CALL` site `call_pc` that itself lies on a CFG/call-graph cycle (catching loops calling helpers containing `.vec_wr` while preserving acyclic double-call programs). Acyclic multi-layer GraphSAGE `[25, 10]` is legal with exact static bound; looped sampling uses `.frontier_wor` ($\le N_d$) or `.rw_step_*` (constant length).
   2. Never use `std::mt19937`, `java.util.Random`, or thread-id-seeded RNGs — all four engines MUST implement the exact SplitMix64 + Floyd's $O(k)$ selection formula above!
 
 ---
@@ -1598,7 +1598,12 @@
   VEC_BLEND.case_vr M7, M5, M6, R2
   ```
 * **Justification**: Replaces 128-bit `OP_VEC_BLEND` (`0x27`) and broken `OP_STREAM_SELECT` (`0xB7`, where Java and C++ unpacked `falseReg` from different bytes!) in a single 64-bit word, while cleanly distinguishing strict 3VL ternary from SQL `CASE WHEN ... ELSE`!
-* **Gotchas**: Combining `.scalar` (`s2 = R[s2]`) with `.kleene_vr` / `.case_vr` (`s3 = R[s3]`) selects between **two scalar registers** `R[s2]` and `R[s3]` per vector lane — e.g. `cond ? 1.0 : 0.0` in 1 instruction without materializing constant vectors!
+* **Normative Branch Type Resolution & Error Precedence**:
+  1. `V[s1]` MUST be `BOOL_3VL` (`ERR_TYPE_MISMATCH` otherwise); let `n = len(V[s1])`.
+  2. Resolve the true branch (`s2`) tag: if `FLAG_SCALAR_RHS` is clear, `V[s2]` MUST exist with `elem_tag ∈ {I64, U64, F64}` (`ERR_TYPE_MISMATCH`) and `len == n` (`ERR_OUT_OF_BOUNDS`); if `FLAG_SCALAR_RHS` is set, `r_type_word[s2]` MUST be `∈ {NULL_UNSET, I64, U64, F64}` (`ERR_TYPE_MISMATCH` otherwise).
+  3. Resolve the false branch (`s3`) tag identically (`V[s3]` when `subop ∈ {0, 2}`, `R[s3]` when `subop ∈ {1, 3}`).
+  4. Resolve output element tag `out_tag`: if both branches are scalar `NULL_UNSET`, `out_tag = F64`; if one branch is scalar `NULL_UNSET`, `out_tag` adopts the sibling branch's tag; if both branches have concrete tags and match (`I64`/`U64`/`F64`), `out_tag` is that exact tag (preserving exact 64-bit integer bits for `I64`/`U64` and canonicalizing `NaN -> NULL` for `F64`); if the concrete branch tags differ (`I64` vs `U64`, or integer vs `F64`), return `IMPULSE_VM_ERR_TYPE_MISMATCH` (`8`).
+* **Gotchas**: Combining `.scalar` (`s2 = R[s2]`) with `.kleene_vr` / `.case_vr` (`s3 = R[s3]`) selects between **two scalar registers** `R[s2]` and `R[s3]` per vector lane — e.g. `cond ? 1.0 : 0.0` (or `cond ? 1L : 0L` for `I64`/`U64`) in 1 instruction without materializing constant vectors!
 
 ---
 
@@ -1662,7 +1667,7 @@
 | :--- | :--- | :--- | :--- |
 | `0` | `.vec_get` | `R[dst] <- V[s1][R[s2]]` | Bounds-checks `R[s2] < len(V[s1])`; reads element + validity bit into `R[dst]` (widening `I32->I64`, `U32->U64`, `F32->F64`); sets `ZF`, `NF`. |
 | `1` | `.vec_set` | `V[dst][R[s1]] <- R[s2]` | Bounds-checks `R[s1] < len(V[dst])`; triggers COW unshare if `V[dst]` is read-only/shared; writes `(valid[s2], R[s2])` at index `R[s1]`. |
-| `2` | `.vec_cast` | `V[dst] <- V[s1]`, `imm16_lo=tgt_type` | Vectorized SIMD cast across `[0..len)` (`0=I64, 1=U64, 2=I32, 3=U32, 4=F64, 5=F32`), preserving validity bitmap (`F64->I64` uses UB-free saturating `trunc`). |
+| `2` | `.vec_cast` | `V[dst] <- V[s1]`, `imm16_lo=tgt_type` | Vectorized SIMD cast across `[0..len)` (`0=I64, 1=U64, 2=I32, 3=U32, 4=F64, 5=F32`), preserving validity bitmap (`F64->I64`/`U64` uses UB-free saturating `trunc`; `U64->F64`/`F32` uses exact unsigned round-to-nearest-even). |
 | `3` | `.vec_len` | `R[dst] <- V[s1]` (`s2=0, imm32=0`) | $O(1)$ read of `len(V[s1])` into `R[dst]` (`SCALAR_U64`, `valid=1`; sets `ZF = (len == 0)`, `NF = 0`). |
 
 * **ImpAsm Usage**:
@@ -1994,7 +1999,7 @@
   LANE_REDUCE_ATTR.sum V1, F1, V0
   ```
 * **Justification**: Computes 64 independent subgraph aggregations in one cache-coherent pass over `V[s2]` and `F[s1]`'s dirty pages.
-* **Gotchas**: Lanes with 0 valid matched nodes receive `0` on `.sum`/`.count` and Kleene `NULL` (`valid=0`) on `.min`/`.max`. Deterministic ascending node-ID reduction order (64-node blocks) is mandatory for `.sum` on floats!
+* **Gotchas**: Lanes with 0 valid matched nodes receive `0` on `.sum`/`.count` and Kleene `NULL` (`valid=0`) on `.min`/`.max`. Deterministic ascending node-ID reduction order (64-node blocks) is mandatory for `.sum` on floats; `.sum` accumulates IEEE-754 `double` across all valid inputs (never resetting mid-loop on `NaN`) and canonicalizes any final `NaN` lane to Kleene `NULL` (`valid=0, data=0.0`) in a post-loop pass!
 
 ---
 
@@ -2091,7 +2096,7 @@
 
 * **Gotchas**:
   1. **Schedule-Invariant Witness Tie-Breaking**: When `witness_prev` is attached, update `witness_prev[v][b] = u` iff `new_cost < cur_cost || (new_cost == cur_cost && u < witness_prev[v][b])`, guaranteeing identical witness trees across synchronous, Gauss-Seidel, and $\Delta$-stepping schedules.
-  2. **Deterministic `SUM_MUL` Guard**: Combining `subop 3` or `8` (`.fwd_sum_mul` / `.rev_sum_mul`) with `FLAG_SCALAR_RHS` ($\Delta$-bucket async stepping) MUST trap `IMPULSE_VM_ERR_INVALID_OPERAND` (`6`). Synchronous `SUM_MUL` accumulates incoming edges in ascending source-ID `u` order (CSC Pull).
+  2. **Deterministic `SUM_MUL` Guard**: Combining `subop 3` or `8` (`.fwd_sum_mul` / `.rev_sum_mul`) with `FLAG_SCALAR_RHS` ($\Delta$-bucket async stepping) MUST trap `IMPULSE_VM_ERR_INVALID_OPERAND` (`6`). Synchronous `SUM_MUL` accumulates incoming edges in ascending source-ID `u` order (CSC Pull) and canonicalizes any resulting `NaN` lane (`(+Inf) + (-Inf)`) to Kleene `NULL` (`valid=0, data=0.0`) in a post-loop pass without mid-loop resurrection.
 
 ---
 
@@ -2123,7 +2128,7 @@
 
 | `subop` | Mnemonic | Semantics |
 | :--- | :--- | :--- |
-| `0`..`3` | `.min`, `.max`, `.sum`, `.mean` | Per-lane or cross-lane numeric reduction skipping identity/NULL lanes. |
+| `0`..`3` | `.min`, `.max`, `.sum`, `.mean` | Per-lane or cross-lane numeric reduction skipping identity/NULL lanes; any final `NaN` result (`.sum`/`.mean`) canonicalizes to Kleene `NULL` (`valid=0, data=0.0`). |
 | `4` / `5` | `.argmin` / `.argmax` | Returns winning node ID (per-lane) or lane index (cross-lane); lowest index strictly wins ties. |
 | `6` | `.trace_path` | Reconstructs deterministic `u32` witness path in `V[dst]` for `(target=R[s1], lane=R[s2])` from `witness_prev`. |
 
@@ -2139,10 +2144,10 @@
 
 | `subop` | Mnemonic | `s1` Bank | Semantics |
 | :--- | :--- | :--- | :--- |
-| `0` | `.load_node` | `R[s1]` | Copies `emb[dom, attr][R[s1]]` into `V[dst]` (`F32[D]`). |
-| `1` | `.mean_pool` | `F[s1]` | Computes deterministic ascending-node-ID centroid `mean_{u ∈ F[s1]} emb[u]` into `V[dst]` (`F32[D]`). |
-| `2` | `.sum_pool` | `F[s1]` | Computes deterministic ascending-node-ID sum `sum_{u ∈ F[s1]} emb[u]` into `V[dst]` (`F32[D]`). |
-| `3` | `.l2_norm` | `V[s1]` | Unit-normalizes `V[s1]` ($v / \max(10^{-12}, \lVert v \rVert_2)$) into `V[dst]`. |
+| `0` | `.load_node` | `R[s1]` | Copies `emb[dom, attr][R[s1]]` into `V[dst]` (`F64[D]`), canonicalizing any `NaN` element to Kleene `NULL` (`valid=0, data=0.0`). |
+| `1` | `.mean_pool` | `F[s1]` | Computes deterministic ascending-node-ID centroid `mean_{u ∈ F[s1]} emb[u]` into `V[dst]` (`F64[D]`), canonicalizing any final `NaN` element to Kleene `NULL`. |
+| `2` | `.sum_pool` | `F[s1]` | Computes deterministic ascending-node-ID sum `sum_{u ∈ F[s1]} emb[u]` into `V[dst]` (`F64[D]`), canonicalizing any final `NaN` element to Kleene `NULL`. |
+| `3` | `.l2_norm` | `V[s1]` | Computes `norm = sqrt(sum_{valid i} x_i^2)` (exact IEEE `fmul + fadd`, no FMA contraction). If `norm == 0.0`, outputs `0.0` for every valid input lane while preserving `NULL` input lanes (`valid_dst = valid_s1`, `ZF = 1`). If `norm != 0.0`, outputs `x_i / norm` for every valid input lane, canonicalizing any `NaN` (`+Inf / +Inf`) to Kleene `NULL` (`valid=0, data=0.0`, `ZF = 0`). |
 
 ---
 

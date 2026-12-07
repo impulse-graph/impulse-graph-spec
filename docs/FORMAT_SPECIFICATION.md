@@ -377,15 +377,21 @@ The structural format of the Section 4 index block depends on the `key_type` def
 For unseekable S3 multi-part uploads, signatures, SHA-256 digests, and catalog directories are serialized into the **Footer Block at EOF**.
 
 ### 6.2 16-Byte Footer Trailer Specification
-Every compliant v0.10.0 snapshot MUST terminate with exactly 16 bytes at EOF:
+Every compliant v0.10.0+ snapshot MUST terminate with exactly 16 bytes at EOF:
 
 ```c
 typedef struct impulse_footer_trailer {
-    uint64_t footer_length;    // 8 Bytes: Byte size of Footer Block
-    uint32_t spec_version;     // 4 Bytes: Protocol version (0x000A)
+    uint64_t footer_length;    // 8 Bytes: Byte size of Footer Block (including this 16-byte trailer)
+    uint32_t spec_version;     // 4 Bytes: Protocol version (0x000A / 0x000B)
     uint32_t footer_magic;     // 4 Bytes: "IMPS" (0x494D5053)
 } impulse_footer_trailer_t;     // Exactly 16 Bytes at EOF
 ```
+
+### 6.3 Footer Metadata & Payload SHA-256 Verification Contract
+The Footer Block starts at `footer_start = file_size - footer_length` and begins with the little-endian metadata stream (`uint32_t entry_count`, followed by `entry_count` entries of `uint16_t key_len`, UTF-8 key bytes, `uint32_t val_len`, value bytes):
+1. **Canonical Digest Storage**: Writers emitting payload integrity digests MUST compute SHA-256 over the exact byte range `[0, footer_start)` (Page 0 + all data sections prior to the Footer Block) and store the 64-byte lowercase hexadecimal digest under metadata key `"impulse.sha256"`. (Legacy streaming writers may additionally append the raw 32-byte digest immediately following the metadata KV stream prior to any 128-byte padding and the 16-byte trailer.)
+2. **Mandatory Fail-Fast Reader Verification**: When a reader opens a snapshot with checksum verification enabled (`verifyChecksum = true`), it MUST locate `"impulse.sha256"` (or, for legacy compatibility, a non-zero 32-byte binary digest immediately following the metadata KV stream), hash `[0, footer_start)`, and reject the snapshot on digest mismatch. If **no digest is present** while `verifyChecksum = true`, the reader MUST fail fast — silently returning success is prohibited.
+3. **Section Bounds & Raw Encodings**: Every non-empty section offset MUST satisfy `offset >= 4096` (never aliasing Page 0) and `(offset & 127) == 0`. Uncompressed raw topology encodings `0x00` (`RAW_UINT32`), `0x02` (`RAW_UINT16`), `0x06` (`FLAT_FORWARD`), and `0x07` (`RAW_UINT64`) are all valid per `v0.11.0.yaml`, and `section_features` bits MUST conform strictly to `IMPULSE_SECTION_FEAT_*` (`bit 0 = RAW_UINT32`, `bit 2 = RAW_UINT16` on v0.9 / `VIRTUAL_RELATION` only on v0.10+).
 
 ---
 

@@ -1,0 +1,14 @@
+; {{EXPECT: STATUS = IMPULSE_VM_ERR_TYPE_MISMATCH}}
+; Wave 5 TDD: OP_VEC_BLEND mixing SCALAR_F64 true branch with TAG_I64 false vector MUST fail with IMPULSE_VM_ERR_TYPE_MISMATCH.
+
+.data
+  .domain 0 name="N" count=3 width=u16
+  .param 0 type=bool_3vl_vec values=[true, false, null]
+  .param 1 type=i64_vec values=[1, 2, 3]
+
+.code
+  LOAD_PARAM.vec              V0, param=0, type=bool
+  LOAD_PARAM.vec              V1, param=1, type=i64
+  LOAD_CONST.f64.ext          R0, 1.5
+  VEC_BLEND.kleene_vv.scalar  V2, V0, R0, V1
+  HALT
