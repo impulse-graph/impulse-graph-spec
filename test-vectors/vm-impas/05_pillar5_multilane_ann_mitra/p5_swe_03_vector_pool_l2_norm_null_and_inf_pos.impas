@@ -1,0 +1,25 @@
+; {{EXPECT: STATUS = IMPULSE_VM_OK}}
+; {{EXPECT: COLLECT_0 = [0.0, null]}}
+; {{EXPECT: COLLECT_1 = [null, 0.0]}}
+; Wave 5 TDD: OP_VECTOR_POOL.l2_norm preserves NULL lanes on norm == 0.0 and canonicalizes +Inf/+Inf NaN to NULL.
+
+.data
+  .domain 0 name="N" count=2 width=u16
+  .param 0 type=f64_vec values=[0.0, null]
+
+.code
+  LOAD_PARAM.vec              V0, param=0, type=f64
+  VECTOR_POOL.l2_norm         V1, V0, dom=0, attr=0
+
+  LOAD_CONST.u32              R0, 0
+  LOAD_CONST.u32              R1, 1
+  LOAD_CONST.f64.ext          R2, 0x7FF0000000000000
+  LOAD_CONST.f64.ext          R3, 1.0
+  VEC_INIT.f64                V2, len=2
+  VEC_POINT.vec_set           V2, R0, R2
+  VEC_POINT.vec_set           V2, R1, R3
+  VECTOR_POOL.l2_norm         V3, V2, dom=0, attr=0
+
+  COLLECT.vec                 V1, out=0
+  COLLECT.vec                 V3, out=1
+  HALT

@@ -1,0 +1,21 @@
+; {{EXPECT: STATUS = IMPULSE_VM_ERR_VALIDATION_FAILED}}
+; Wave 5 TDD: Non-recursive helper containing OP_SAMPLE_NEIGHBORS.vec_wr called inside a LOOP_DECR cycle MUST be rejected statically.
+
+.data
+  .domain 0 name="N" count=4 width=u16
+  .relation 0 name="E" src_dom=0 tgt_dom=0
+  .csr_inline rel=0 offsets=[0, 2, 3, 4, 4] targets=[1, 2, 3, 0]
+
+.code
+  LOAD_CONST.u32              R0, 3
+  LOAD_CONST.u32              R1, 7
+  VEC_INIT.u64                V0, len=1
+
+loop_top:
+  CALL.stride                 r_stride=0, f_stride=0, v_stride=0, sample_helper
+  LOOP_DECR                   R0, loop_top
+  HALT
+
+sample_helper:
+  SAMPLE_NEIGHBORS.vec_wr     V1, V0, R1, rel=0, k=2
+  RET

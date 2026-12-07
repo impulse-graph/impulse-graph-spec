@@ -1,0 +1,38 @@
+; {{EXPECT: STATUS = IMPULSE_VM_OK}}
+; {{EXPECT: COLLECT_0 = [0.0, 0.0, 0.0, null]}}
+; {{EXPECT: COLLECT_1 = [0.0, 0.0, 0.0, null]}}
+; {{EXPECT: COLLECT_2 = [0.0, 0.0, 0.0, null]}}
+; Wave 5 TDD: OP_LANE_STATE_WALK.fwd_sum_mul (+Inf, -Inf, 50.0) and OP_LANE_STATE_REDUCE.sum/mean (+Inf + -Inf) canonicalize NaN to NULL without resurrection.
+
+.data
+  .domain 0 name="G" count=4 width=u16
+  .relation 0 name="E" src_dom=0 tgt_dom=0
+  .csr_inline rel=0 offsets=[0, 1, 2, 3, 3] targets=[3, 3, 3]
+  .edge_attr rel=0 attr=0 name="w" type=f64 values=[1.0e308, -1.0e308, 5.0]
+  .param 0 type=u64_vec values=[0, 1, 2]
+  .param 1 type=u64_vec values=[0, 0, 0]
+  .param 2 type=u64_vec values=[0, 1]
+
+.code
+  LOAD_PARAM.vec                      V0, param=0, type=u64
+  LOAD_PARAM.vec                      V1, param=1, type=u64
+  LOAD_PARAM.vec                      V2, param=2, type=u64
+  LOAD_CONST.f64.ext                  R0, 10.0
+
+  ; 1) Single-lane sum_mul: node 3 receives +Inf, -Inf, 50.0 -> sticky NaN -> NULL
+  LANE_INIT_GROUPS.groups             F0, V0, V1, dom=0, k=1
+  LANE_STATE_INIT.from_frontier_seeds.scalar V3, F0, R0, dom=0, k=1
+  LANE_STATE_WALK.fwd_sum_mul         V4, V3, rel=0, attr=0
+  LANE_STATE_REDUCE.sum               V5, V4
+
+  ; 2) Two-lane sum_mul: node 3 has lane0=+Inf, lane1=-Inf -> REDUCE.sum & .mean -> NULL
+  LANE_INIT_SEEDS.auto_width          F1, V2, dom=0
+  LANE_STATE_INIT.from_frontier_seeds.scalar V6, F1, R0, dom=0, k=2
+  LANE_STATE_WALK.fwd_sum_mul         V7, V6, rel=0, attr=0
+  LANE_STATE_REDUCE.sum               V8, V7
+  LANE_STATE_REDUCE.mean              V9, V7
+
+  COLLECT.vec                         V5, out=0
+  COLLECT.vec                         V8, out=1
+  COLLECT.vec                         V9, out=2
+  HALT

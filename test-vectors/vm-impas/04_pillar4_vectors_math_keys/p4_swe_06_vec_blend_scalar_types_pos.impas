@@ -1,0 +1,35 @@
+; {{EXPECT: STATUS = IMPULSE_VM_OK}}
+; {{EXPECT: COLLECT_0 = [9007199254740993, 2, null]}}
+; {{EXPECT: COLLECT_1 = [9007199254740993, 9007199254740995, 9007199254740995]}}
+; {{EXPECT: COLLECT_2 = [10, null, null]}}
+; {{EXPECT: COLLECT_3 = [1.5, 2.5, null]}}
+; Wave 5 TDD: OP_VEC_BLEND exact branch tag resolution for scalar-int + vec-int, scalar-int + scalar-int, vec-int + NULL_UNSET, and scalar-f64 + scalar-f64.
+
+.data
+  .domain 0 name="N" count=3 width=u16
+  .param 0 type=bool_3vl_vec values=[true, false, null]
+  .param 1 type=i64_vec values=[10, 2, 30]
+
+.code
+  LOAD_PARAM.vec              V0, param=0, type=bool
+  LOAD_PARAM.vec              V1, param=1, type=i64
+  LOAD_CONST.i64.ext          R0, 9007199254740993
+  LOAD_CONST.i64.ext          R1, 9007199254740995
+  LOAD_CONST.null             R2
+  LOAD_CONST.f64.ext          R3, 1.5
+  LOAD_CONST.f64.ext          R4, 2.5
+
+  ; scalar I64 + vec I64 -> TAG_I64
+  VEC_BLEND.kleene_vv.scalar  V2, V0, R0, V1
+  ; scalar I64 + scalar I64 (case) -> TAG_I64
+  VEC_BLEND.case_vr.scalar    V3, V0, R0, R1
+  ; vec I64 + scalar NULL_UNSET -> TAG_I64 (adopts sibling tag)
+  VEC_BLEND.kleene_vr         V4, V0, V1, R2
+  ; scalar F64 + scalar F64 -> TAG_F64
+  VEC_BLEND.kleene_vr.scalar  V5, V0, R3, R4
+
+  COLLECT.vec                 V2, out=0
+  COLLECT.vec                 V3, out=1
+  COLLECT.vec                 V4, out=2
+  COLLECT.vec                 V5, out=3
+  HALT
