@@ -1,0 +1,7 @@
+; Negative Validation Test: :accum Forbidden with :dag on OP_SPMV subop >= 7 (spec#47)
+; {{EXPECT: COMPILE_ERROR = PARSE_ERROR}}
+(query
+  (param $start (id "Node"))
+  (let ([init (vec-fill "Node" f64 0.0)]
+        [bad  (spmv :fwd :min-plus "NEXT" (seed "Node" $start) init :accum init :dag)])
+    (collect :vec "out" bad)))

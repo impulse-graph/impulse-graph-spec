@@ -1,0 +1,6 @@
+; Negative Validation Test: Non-Endo Relation Passed to (spmv ... :dag) (spec#47)
+; {{EXPECT: COMPILE_ERROR = DOMAIN_MISMATCH}}
+(query
+  (param $user (id "User"))
+  (let ([bad (spmv :fwd :min-plus "MEMBER_OF" (seed "User" $user) 0.0 :dag)])
+    (collect :vec "out" bad)))

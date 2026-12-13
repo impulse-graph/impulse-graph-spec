@@ -1,0 +1,9 @@
+; Single-Pass Forward Topological DAG Max-Plus Critical Path (OP_SPMV.fwd_max_plus_dag, subop 15)
+; On chain 0 -> 1 -> 2 -> 3 -> 4 with scalar rhs=0.0 from seed {0}:
+;   relaxes 0 -> 1 -> 2 -> 3 -> 4 => [0.0, 1.0, 2.0, 3.0, 4.0]
+; {{EXPECT: STATUS = IMPULSE_VM_OK}}
+; {{EXPECT: COLLECT "dist" = [0.0, 1.0, 2.0, 3.0, 4.0]}}
+(query
+  (param $start (id "Node"))
+  (let ([dist (spmv :fwd :max-plus "NEXT" (seed "Node" $start) 0.0 :dag)])
+    (collect :vec "dist" dist)))
