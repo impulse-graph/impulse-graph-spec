@@ -1,0 +1,11 @@
+; Single-Pass Reverse Topological DAG Min-Plus Relaxation (OP_SPMV.rev_min_plus_dag, subop 14)
+; Verifies CSR-only reverse pull (zero CSC required) on chain 0 -> 1 -> 2 -> 3 -> 4:
+;   step1 from {3} with rhs=0.0 produces [NULL, NULL, NULL, NULL, 1.0]
+;   rev dag pass relaxes 4 -> 3 -> 2 -> 1 -> 0 => [5.0, 4.0, 3.0, 2.0, 1.0]
+; {{EXPECT: STATUS = IMPULSE_VM_OK}}
+; {{EXPECT: COLLECT "dist" = [5.0, 4.0, 3.0, 2.0, 1.0]}}
+(query
+  (param $seed_pred (id "Node"))
+  (let ([init (spmv :fwd :min-plus "NEXT" (seed "Node" $seed_pred) 0.0)]
+        [dist (spmv :rev :min-plus "NEXT" (domain-all "Node") init :dag)])
+    (collect :vec "dist" dist)))

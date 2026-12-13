@@ -1,0 +1,11 @@
+; Single-Pass Forward Topological DAG Min-Plus Relaxation (OP_SPMV.fwd_min_plus_dag, subop 13)
+; On chain 0 -> 1 -> 2 -> 3 -> 4 (unweighted edge cost = 1.0):
+;   step1 from {0} with rhs=0.0 produces [NULL, 1.0, NULL, NULL, NULL]
+;   dag pass from all nodes relaxes 1 -> 2 -> 3 -> 4 => [NULL, 1.0, 2.0, 3.0, 4.0]
+; {{EXPECT: STATUS = IMPULSE_VM_OK}}
+; {{EXPECT: COLLECT "dist" = [null, 1.0, 2.0, 3.0, 4.0]}}
+(query
+  (param $start (id "Node"))
+  (let ([init (spmv :fwd :min-plus "NEXT" (seed "Node" $start) 0.0)]
+        [dist (spmv :fwd :min-plus "NEXT" (domain-all "Node") init :dag)])
+    (collect :vec "dist" dist)))

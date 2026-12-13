@@ -1,0 +1,6 @@
+; Negative Validation Test: Unsupported (:rev :max-plus :dag) Combination (spec#47)
+; {{EXPECT: COMPILE_ERROR = PARSE_ERROR}}
+(query
+  (param $start (id "Node"))
+  (let ([bad (spmv :rev :max-plus "NEXT" (seed "Node" $start) 0.0 :dag)])
+    (collect :vec "out" bad)))
