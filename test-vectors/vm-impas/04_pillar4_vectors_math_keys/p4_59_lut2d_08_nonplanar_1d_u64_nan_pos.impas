@@ -1,0 +1,26 @@
+; {{EXPECT: STATUS = IMPULSE_VM_OK}}
+; {{EXPECT: COLLECT_0 = [2.25, 1.0, 2.5, null]}}
+; Non-planar bilinear curvature z(x,y) = x * y on [0,2]x[0,4] (z00=0, z01=0, z10=0, z11=8)
+; + 1x3 1D LUT (M=1, N=3, Y=[0,2,4], Z=[10,20,30] -> y=1 -> 15; y=0 -> 10)
+; + 3x1 1D LUT (M=3, N=1, X=[0,2,4], Z=[1,2,4] -> x=3 -> 3)
+; + NaN in Z cell -> NULL
+
+.data
+  ; Table 0 (off=4): 2x2 non-planar z=x*y: M=2, N=2, X=[0,2], Y=[0,4], Z=[0,0,0,8]
+  ;   at (1.5, 1.5): tx=0.75, ty=0.375 -> r0=0, r1=6, out=2.25
+  ; Table 1 (off=14): 1x3 1D LUT: M=1, N=3, X=[0], Y=[0,2,4], Z=[1,2,4] -> at y=0 -> 1.0
+  ; Table 2 (off=23): 3x1 1D LUT: M=3, N=1, X=[0,2,4], Y=[0], Z=[1,2,4] -> at x=2.5 -> 2.5
+  ; Table 3 (off=32): 1x1 NaN cell: M=1, N=1, X=[0], Y=[0], Z=[null]
+  .param 0 type=f64_vec values=[1.5, 99.0, 2.5, 0.0]
+  .param 1 type=f64_vec values=[1.5, 0.0, 99.0, 0.0]
+  .param 2 type=f64_vec values=[4.0, 5.0, 15.0, 24.0, 33.0, 2.0, 2.0, 0.0, 2.0, 0.0, 4.0, 0.0, 0.0, 0.0, 8.0, 1.0, 3.0, 0.0, 0.0, 2.0, 4.0, 1.0, 2.0, 4.0, 3.0, 1.0, 0.0, 2.0, 4.0, 0.0, 1.0, 2.0, 4.0, 1.0, 1.0, 0.0, 0.0, null]
+  .param 3 type=u64_vec values=[0, 1, 2, 3]
+
+.code
+  LOAD_PARAM.vec              V0, param=0, type=f64
+  LOAD_PARAM.vec              V1, param=1, type=f64
+  LOAD_PARAM.vec              V2, param=2, type=f64
+  LOAD_PARAM.vec              V3, param=3, type=u64
+  VEC_LUT2D.indexed_clamp.ext V4, V0, V1, lut=V2, tbl=V3
+  COLLECT.vec                 V4, out=0
+  HALT

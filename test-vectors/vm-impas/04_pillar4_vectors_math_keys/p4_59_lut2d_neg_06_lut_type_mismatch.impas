@@ -1,0 +1,15 @@
+; {{EXPECT: STATUS = IMPULSE_VM_ERR_TYPE_MISMATCH}}
+; {{EXPECT: PC = 3}}
+; V_lut must be f64 vector (i64 rejected with TYPE_MISMATCH)
+
+.data
+  .param 0 type=f64_vec values=[1.0]
+  .param 1 type=f64_vec values=[2.0]
+  .param 2 type=i64_vec values=[1, 2, 1, 1, 0, 0, 42]
+
+.code
+  LOAD_PARAM.vec             V0, param=0, type=f64
+  LOAD_PARAM.vec             V1, param=1, type=f64
+  LOAD_PARAM.vec             V2, param=2, type=i64
+  VEC_LUT2D.single_clamp.ext V3, V0, V1, lut=V2, lo=0
+  HALT

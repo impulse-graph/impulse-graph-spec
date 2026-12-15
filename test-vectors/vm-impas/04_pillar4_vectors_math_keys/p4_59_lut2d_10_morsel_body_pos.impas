@@ -1,0 +1,23 @@
+; {{EXPECT: STATUS = IMPULSE_VM_OK}}
+; {{EXPECT: COLLECT_0 = [0.0, 3.0, 4.0]}}
+; VEC_LUT2D executed inside WALK_MORSEL body (morsel_role: body_ok, 2-word FLAG_EXTENDED inside morsel)
+
+.data
+  .domain 0 name="N" count=3 width=u16
+  .relation 0 name="E" src_dom=0 tgt_dom=0
+  .csr_inline rel=0 offsets=[0, 2, 2, 2] targets=[1, 2]
+  .node_attr dom=0 attr=0 name="x" type=f64 values=[1.0, 1.0, 2.0]
+  .param 0 type=f64_vec values=[1.0, 2.0, 2.0, 2.0, 0.0, 2.0, 0.0, 4.0, 0.0, 4.0, 2.0, 6.0]
+
+.code
+  LOAD_PARAM.vec              V0, param=0, type=f64
+  LOAD_CONST.f64.ext          R0, 2.0
+  VEC_INIT.f64                V1, lo=3
+  FSEED.single_imm            F0, lo=0, hi=0
+  WALK_MORSEL.fwd             F0, rel=0
+    GATHER_NODE_ATTR.vec      M4, M1, lo=0, hi=0
+    VEC_LUT2D.single_clamp.scalar.ext M5, M4, R0, lut=V0, lo=0
+    MORSEL_COMMIT.scatter_add V1, M1, M5
+  MORSEL_END
+  COLLECT.vec                 V1, out=0
+  HALT
