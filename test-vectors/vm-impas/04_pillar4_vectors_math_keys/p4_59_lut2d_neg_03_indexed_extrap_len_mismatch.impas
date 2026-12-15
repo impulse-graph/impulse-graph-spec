@@ -1,0 +1,16 @@
+; {{EXPECT: STATUS = IMPULSE_VM_ERR_OUT_OF_BOUNDS}}
+; {{EXPECT: PC = 4}}
+
+.data
+  .param 0 type=f64_vec values=[1.0, 2.0]
+  .param 1 type=f64_vec values=[2.0]
+  .param 2 type=f64_vec values=[1.0, 2.0, 1.0, 1.0, 0.0, 0.0, 42.0]
+  .param 3 type=i64_vec values=[0, 0]
+
+.code
+  LOAD_PARAM.vec               V0, param=0, type=f64
+  LOAD_PARAM.vec               V1, param=1, type=f64
+  LOAD_PARAM.vec               V2, param=2, type=f64
+  LOAD_PARAM.vec               V3, param=3, type=i64
+  VEC_LUT2D.indexed_extrap.ext V4, V0, V1, lut=V2, tbl=V3
+  HALT

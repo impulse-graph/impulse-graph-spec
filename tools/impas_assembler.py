@@ -375,6 +375,9 @@ def resolve_banks(op: dict[str, Any], subop: int, flags: int) -> dict[str, str]:
         else:  # unary decimal ops (7..14)
             res["s2"] = "NONE"
             res["s3"] = "F" if has_mask else "NONE"
+    elif code == 0x59:  # VEC_LUT2D
+        res["s2"] = "R" if has_scalar else "V"
+        res["s3"] = "F" if has_mask else "NONE"
     elif code == 0x63:  # LANE_WALK
         if subop == 8:
             res["s2"] = "NONE"
@@ -473,6 +476,15 @@ def validate_word_semantics(
     elif code == 0x50:  # VEC_INIT
         if s1 != 0:
             raise AsmError("VEC_INIT: s1 must be 0", line_no)
+    elif code == 0x59:  # VEC_LUT2D
+        if not has_ext:
+            raise AsmError("VEC_LUT2D: requires .ext (FLAG_EXTENDED)", line_no)
+        if not has_mask and s3 != 0:
+            raise AsmError("VEC_LUT2D: s3 must be 0 without .mask", line_no)
+        if imm16_hi != 0:
+            raise AsmError("VEC_LUT2D: imm16_hi must be 0", line_no)
+        if subop in (2, 3) and imm16_lo != 0:
+            raise AsmError("VEC_LUT2D.indexed_*: imm16_lo must be 0", line_no)
     elif code == 0x63:  # LANE_WALK
         if (subop == 8 and s2 != 0) or (not has_mask and s3 != 0):
             raise AsmError("LANE_WALK: invalid s2/s3 MBZ field", line_no)
@@ -976,6 +988,20 @@ class ImpAsm:
                     else:
                         lo = item["pc"] - item["morsel_info"]["hdr_pc"]
                     imm32 = lo & 0xFFFF
+                    if code == 0x59:  # VEC_LUT2D extension registers: lut=V<n> [, tbl=V<m>]
+                        lut_tok = kv_tokens.pop("lut", None)
+                        if lut_tok is None:
+                            raise AsmError("VEC_LUT2D: missing lut=V<n> operand", line_no)
+                        s_lut = self._parse_reg(lut_tok, "V", in_morsel, line_no)
+                        s_tbl = 0
+                        if subop in (2, 3):
+                            tbl_tok = kv_tokens.pop("tbl", None)
+                            if tbl_tok is None:
+                                raise AsmError("VEC_LUT2D.indexed_*: missing tbl=V<m> operand", line_no)
+                            s_tbl = self._parse_reg(tbl_tok, "V", in_morsel, line_no)
+                        elif "tbl" in kv_tokens:
+                            raise AsmError("VEC_LUT2D.single_*: forbids tbl= operand", line_no)
+                        imm32_hi = (s_lut & 0xF) | ((s_tbl & 0xF) << 4)
                 else:
                     lo_key = next(
                         (k for k in ("dom", "rel", "slot", "k", "len", "lane", "type", "lo", "imm") if k in kv_tokens),
@@ -988,6 +1014,20 @@ class ImpAsm:
                     else:
                         lo = 0
                     imm32 = lo & 0xFFFF
+                    if code == 0x59:  # VEC_LUT2D extension registers: lut=V<n> [, tbl=V<m>]
+                        lut_tok = kv_tokens.pop("lut", None)
+                        if lut_tok is None:
+                            raise AsmError("VEC_LUT2D: missing lut=V<n> operand", line_no)
+                        s_lut = self._parse_reg(lut_tok, "V", in_morsel, line_no)
+                        s_tbl = 0
+                        if subop in (2, 3):
+                            tbl_tok = kv_tokens.pop("tbl", None)
+                            if tbl_tok is None:
+                                raise AsmError("VEC_LUT2D.indexed_*: missing tbl=V<m> operand", line_no)
+                            s_tbl = self._parse_reg(tbl_tok, "V", in_morsel, line_no)
+                        elif "tbl" in kv_tokens:
+                            raise AsmError("VEC_LUT2D.single_*: forbids tbl= operand", line_no)
+                        imm32_hi = (s_lut & 0xF) | ((s_tbl & 0xF) << 4)
             elif imm_layout == "U16_HI":
                 if code == 0x36:  # FILTER_MORSEL: auto-fill end_word_offset in imm16_hi
                     if "end_off" in kv_tokens or "hi" in kv_tokens or rem_pos:
@@ -1166,6 +1206,19 @@ class ImpAsm:
             elif imm_layout in ("U16_LO", "OPT_U16_LO", "OPT_DOMAIN_U16", "LEN_OR_DOM"):
                 if code == 0x38:
                     ops_out.append(f"hdr_dist={lo}")
+                elif code == 0x59:
+                    ehi = ext_hi or 0
+                    if (ehi >> 8) != 0:
+                        raise AsmError("VEC_LUT2D: extension payload bits [31:8] must be 0")
+                    s_lut = ehi & 0xF
+                    s_tbl = (ehi >> 4) & 0xF
+                    if subop in (0, 1) and s_tbl != 0:
+                        raise AsmError("VEC_LUT2D.single_*: extension s_tbl must be 0")
+                    ops_out.append(f"lut={self._fmt_reg('V', s_lut, reg_in_morsel)}")
+                    if subop in (2, 3):
+                        ops_out.append(f"tbl={self._fmt_reg('V', s_tbl, reg_in_morsel)}")
+                    if lo != 0:
+                        ops_out.append(f"lo={lo}")
                 elif lo != 0 or imm_layout == "U16_LO":
                     ops_out.append(f"lo={lo}")
             elif imm_layout == "U16_HI":

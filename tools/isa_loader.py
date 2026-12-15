@@ -377,9 +377,9 @@ def validate_isa(data: dict[str, Any]) -> None:
                 raise ValueError(f"{name}: duplicate subop name {sname!r}")
             seen_subop_names.add(sname)
 
-    if active_count != 80 or ext_count != 1:
+    if active_count != 81 or ext_count != 1:
         raise ValueError(
-            f"Expected 80 active opcodes + 1 extension (0xFF), got {active_count} + {ext_count}"
+            f"Expected 81 active opcodes + 1 extension (0xFF), got {active_count} + {ext_count}"
         )
 
 

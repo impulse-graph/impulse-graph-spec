@@ -5,7 +5,7 @@
 
 pub const IMPB_MAGIC: u32 = 0x494D5042;
 pub const IMPB_VERSION: u16 = 11;
-pub const ACTIVE_OPCODE_COUNT: usize = 80;
+pub const ACTIVE_OPCODE_COUNT: usize = 81;
 
 pub const FLAG_MASKED_S3: u8 = 0x1;
 pub const FLAG_SCALAR_RHS: u8 = 0x2;
@@ -134,6 +134,7 @@ pub enum Opcode {
     OpMapDenseToKeys = 0x56,
     OpCollect = 0x57,
     OpVecDecimalAlu = 0x58,
+    OpVecLut2d = 0x59,
     OpLaneInitSeeds = 0x60,
     OpLaneInitGroups = 0x61,
     OpLaneWalk = 0x63,
@@ -589,6 +590,10 @@ pub mod subop {
     pub const VEC_DECIMAL_ALU_ROUND_SCALE: u8 = 13;
     pub const VEC_DECIMAL_ALU_TRUNC_SCALE: u8 = 14;
     pub const VEC_DECIMAL_ALU_MUL_DIV_SAFE_R: u8 = 15;
+    pub const VEC_LUT2D_SINGLE_CLAMP: u8 = 0;
+    pub const VEC_LUT2D_SINGLE_EXTRAP: u8 = 1;
+    pub const VEC_LUT2D_INDEXED_CLAMP: u8 = 2;
+    pub const VEC_LUT2D_INDEXED_EXTRAP: u8 = 3;
     pub const LANE_INIT_SEEDS_AUTO_WIDTH: u8 = 0;
     pub const LANE_INIT_SEEDS_FORCE_W64: u8 = 1;
     pub const LANE_INIT_GROUPS_GROUPS: u8 = 0;
@@ -739,6 +744,7 @@ pub const OPCODE_META: [Option<OpcodeMeta>; 256] = {
     tbl[0x56] = Some(OpcodeMeta { op: Opcode::OpMapDenseToKeys, code: 0x56, pillar: 4, allowed_flags: 0x0, valid_subop_mask: 0x0007, morsel_role: MorselRole::Forbidden, name: "OP_MAP_DENSE_TO_KEYS", mnemonic: "MAP_DENSE_TO_KEYS" });
     tbl[0x57] = Some(OpcodeMeta { op: Opcode::OpCollect, code: 0x57, pillar: 4, allowed_flags: 0x1, valid_subop_mask: 0x001F, morsel_role: MorselRole::Forbidden, name: "OP_COLLECT", mnemonic: "COLLECT" });
     tbl[0x58] = Some(OpcodeMeta { op: Opcode::OpVecDecimalAlu, code: 0x58, pillar: 4, allowed_flags: 0x3, valid_subop_mask: 0xFFFF, morsel_role: MorselRole::BodyOk, name: "OP_VEC_DECIMAL_ALU", mnemonic: "VEC_DECIMAL_ALU" });
+    tbl[0x59] = Some(OpcodeMeta { op: Opcode::OpVecLut2d, code: 0x59, pillar: 4, allowed_flags: 0xB, valid_subop_mask: 0x000F, morsel_role: MorselRole::BodyOk, name: "OP_VEC_LUT2D", mnemonic: "VEC_LUT2D" });
     tbl[0x60] = Some(OpcodeMeta { op: Opcode::OpLaneInitSeeds, code: 0x60, pillar: 5, allowed_flags: 0x0, valid_subop_mask: 0x0003, morsel_role: MorselRole::Forbidden, name: "OP_LANE_INIT_SEEDS", mnemonic: "LANE_INIT_SEEDS" });
     tbl[0x61] = Some(OpcodeMeta { op: Opcode::OpLaneInitGroups, code: 0x61, pillar: 5, allowed_flags: 0x4, valid_subop_mask: 0x0001, morsel_role: MorselRole::Forbidden, name: "OP_LANE_INIT_GROUPS", mnemonic: "LANE_INIT_GROUPS" });
     tbl[0x63] = Some(OpcodeMeta { op: Opcode::OpLaneWalk, code: 0x63, pillar: 5, allowed_flags: 0x5, valid_subop_mask: 0x03FF, morsel_role: MorselRole::Forbidden, name: "OP_LANE_WALK", mnemonic: "LANE_WALK" });

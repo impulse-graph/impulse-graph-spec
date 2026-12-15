@@ -1,0 +1,14 @@
+; {{EXPECT: STATUS = IMPULSE_VM_OK}}
+; {{EXPECT: COLLECT_0 = [42.0, 42.0]}}
+
+.data
+  .param 0 type=f64_vec values=[-10.0, 99.0]
+  .param 1 type=f64_vec values=[2.0, 3.0, 13.0, 2.0, 2.0, 0.0, 2.0, 0.0, 4.0, 0.0, 4.0, 2.0, 6.0, 1.0, 1.0, 0.0, 0.0, 42.0]
+
+.code
+  LOAD_PARAM.vec                     V0, param=0, type=f64
+  LOAD_PARAM.vec                     V1, param=1, type=f64
+  LOAD_CONST.f64.ext                 R0, 5.0
+  VEC_LUT2D.single_extrap.scalar.ext V2, V0, R0, lut=V1, lo=1
+  COLLECT.vec                        V2, out=0
+  HALT
