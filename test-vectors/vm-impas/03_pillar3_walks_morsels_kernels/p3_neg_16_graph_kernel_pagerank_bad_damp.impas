@@ -1,0 +1,12 @@
+; {{EXPECT: STATUS = IMPULSE_VM_ERR_INVALID_OPERAND}}
+; {{EXPECT: PC = 2}}
+
+.data
+  .domain 0 name="Node" count=3 width=u16
+  .relation 0 name="L" src_dom=0 tgt_dom=0
+  .csr_inline rel=0 offsets=[0, 1, 2, 3] targets=[1, 2, 0]
+
+.code
+  LOAD_CONST.f64.ext R0, 1.5
+  GRAPH_KERNEL.pagerank_pull V0, R0, rel=0, iters=5
+  HALT

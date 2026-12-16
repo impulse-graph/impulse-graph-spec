@@ -748,7 +748,7 @@ opcodes:
     pillar: 3
     allowed_flags: 0x1
     morsel_role: forbidden
-    banks: { dst: SUBOP_DEP, s1: NONE, s2: NONE, s3: MASK_F }
+    banks: { dst: SUBOP_DEP, s1: SUBOP_DEP, s2: NONE, s3: MASK_F }
     imm_layout: U16_PAIR
     sets_vm_flags: [ZF]
     subops:
@@ -757,6 +757,10 @@ opcodes:
       2: kcore_frontier
       3: tri_count_total
       4: tri_count_vec
+      5: bfs_levels
+      6: bfs_parent
+      7: sssp_delta
+      8: pagerank_pull
 
   # --- Pillar 4: Columnar Vectors, Split Math, 3VL, Strings, Indices & Collect (0x40 - 0x57) ---
   - code: 0x40
