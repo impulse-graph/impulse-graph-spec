@@ -274,11 +274,11 @@ def resolve_banks(op: dict[str, Any], subop: int, flags: int) -> dict[str, str]:
         else:
             res["dst"], res["s1"] = "V", "V"
     elif code == 0x3B:  # GRAPH_KERNEL
-        if subop in (0, 1, 4):
+        if subop in (0, 1, 4, 9, 10, 11):
             res["dst"], res["s1"] = "V", "NONE"
         elif subop == 2:
             res["dst"], res["s1"] = "F", "NONE"
-        elif subop == 3:
+        elif subop in (3, 12):
             res["dst"], res["s1"] = "R", "NONE"
         elif subop in (5, 6, 7):  # bfs_levels, bfs_parent, sssp_delta
             res["dst"], res["s1"] = "V", "F"
