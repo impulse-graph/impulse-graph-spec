@@ -392,6 +392,12 @@ The Footer Block starts at `footer_start = file_size - footer_length` and begins
 1. **Canonical Digest Storage**: Writers emitting payload integrity digests MUST compute SHA-256 over the exact byte range `[0, footer_start)` (Page 0 + all data sections prior to the Footer Block) and store the 64-byte lowercase hexadecimal digest under metadata key `"impulse.sha256"`. (Legacy streaming writers may additionally append the raw 32-byte digest immediately following the metadata KV stream prior to any 128-byte padding and the 16-byte trailer.)
 2. **Mandatory Fail-Fast Reader Verification**: When a reader opens a snapshot with checksum verification enabled (`verifyChecksum = true`), it MUST locate `"impulse.sha256"` (or, for legacy compatibility, a non-zero 32-byte binary digest immediately following the metadata KV stream), hash `[0, footer_start)`, and reject the snapshot on digest mismatch. If **no digest is present** while `verifyChecksum = true`, the reader MUST fail fast — silently returning success is prohibited.
 3. **Section Bounds & Raw Encodings**: Every non-empty section offset MUST satisfy `offset >= 4096` (never aliasing Page 0) and `(offset & 127) == 0`. Uncompressed raw topology encodings `0x00` (`RAW_UINT32`), `0x02` (`RAW_UINT16`), `0x06` (`FLAT_FORWARD`), and `0x07` (`RAW_UINT64`) are all valid per `v0.11.0.yaml`, and `section_features` bits MUST conform strictly to `IMPULSE_SECTION_FEAT_*` (`bit 0 = RAW_UINT32`, `bit 2 = RAW_UINT16` on v0.9 / `VIRTUAL_RELATION` only on v0.10+).
+4. **Relation Topology Structural Invariant Bits (`v0.11.0+`)**: Relation descriptors MAY set structural guarantee bits in `section_features` to enable zero-copy direct-CSR execution in `OP_GRAPH_KERNEL` without scratch adjacency materialization:
+   - `IMPULSE_SECTION_FEAT_CSR_SORTED` (`0x0800`, bit 11): Neighbor lists in every CSR row are strictly ascending (`col[j] < col[j+1]`, implying no parallel duplicate edges).
+   - `IMPULSE_SECTION_FEAT_NO_SELF_LOOPS` (`0x1000`, bit 12): No edge satisfies `u == v`.
+   - `IMPULSE_SECTION_FEAT_SYMMETRIC` (`0x2000`, bit 13): Every directed edge `(u, v)` has a reciprocal edge `(v, u)`.
+   - `IMPULSE_SECTION_FEAT_SIMPLE_UNDIRECTED` (`0x3800`): Convenience mask (`CSR_SORTED | NO_SELF_LOOPS | SYMMETRIC`).
+   - `SnapshotWriter` automatically verifies and sets `CSR_SORTED` and `NO_SELF_LOOPS` during single-pass write when the input CSR satisfies those invariants.
 
 ---
 
