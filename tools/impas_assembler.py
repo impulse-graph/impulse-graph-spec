@@ -275,15 +275,17 @@ def resolve_banks(op: dict[str, Any], subop: int, flags: int) -> dict[str, str]:
             res["dst"], res["s1"] = "V", "V"
     elif code == 0x3B:  # GRAPH_KERNEL
         if subop in (0, 1, 4, 9, 10, 11):
-            res["dst"], res["s1"] = "V", "NONE"
+            res["dst"], res["s1"], res["s2"] = "V", "NONE", "NONE"
         elif subop == 2:
-            res["dst"], res["s1"] = "F", "NONE"
+            res["dst"], res["s1"], res["s2"] = "F", "NONE", "NONE"
         elif subop in (3, 12):
-            res["dst"], res["s1"] = "R", "NONE"
+            res["dst"], res["s1"], res["s2"] = "R", "NONE", "NONE"
         elif subop in (5, 6, 7):  # bfs_levels, bfs_parent, sssp_delta
-            res["dst"], res["s1"] = "V", "F"
-        elif subop == 8:  # pagerank_pull
-            res["dst"], res["s1"] = "V", "R"
+            res["dst"], res["s1"], res["s2"] = "V", "F", "NONE"
+        elif subop in (8, 14, 15):  # pagerank_pull, link_pred_cn, link_pred_jaccard
+            res["dst"], res["s1"], res["s2"] = "V", "R", "NONE"
+        elif subop == 13:  # ppr_acl (dst=V, s1=F seed, s2=R alpha)
+            res["dst"], res["s1"], res["s2"] = "V", "F", "R"
     elif code == 0x41:  # GATHER_NODE_ATTR
         if subop == 0:
             res["dst"], res["s1"] = "V", "V"
@@ -1036,7 +1038,7 @@ class ImpAsm:
                     hi = _parse_int_or_float_bits(kv_tokens.pop(hi_key), "int", line_no) if hi_key else 0
                 else:
                     lo_key = next((k for k in ("rel", "dom", "lo") if k in kv_tokens), None)
-                    hi_key = next((k for k in ("attr", "k", "idx", "depth", "iters", "hi") if k in kv_tokens), None)
+                    hi_key = next((k for k in ("attr", "k", "idx", "depth", "iters", "eps", "hi") if k in kv_tokens), None)
                     if lo_key:
                         lo = _parse_int_or_float_bits(kv_tokens.pop(lo_key), "int", line_no)
                     if hi_key:

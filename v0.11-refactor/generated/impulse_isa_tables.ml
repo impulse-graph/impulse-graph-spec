@@ -162,7 +162,7 @@ let all_opcode_meta : opcode_meta list = [
   { op = OP_MORSEL_END; code = 0x38; name = "OP_MORSEL_END"; mnemonic = "MORSEL_END"; pillar = 3; allowed_flags = 0x0; valid_subop_mask = 0x0001; morsel_role = Morsel_end_only };
   { op = OP_SAMPLE_NEIGHBORS; code = 0x39; name = "OP_SAMPLE_NEIGHBORS"; mnemonic = "SAMPLE_NEIGHBORS"; pillar = 3; allowed_flags = 0x0; valid_subop_mask = 0x000F; morsel_role = Morsel_forbidden };
   { op = OP_HAS_TOPOLOGY; code = 0x3A; name = "OP_HAS_TOPOLOGY"; mnemonic = "HAS_TOPOLOGY"; pillar = 3; allowed_flags = 0x0; valid_subop_mask = 0x03FF; morsel_role = Morsel_forbidden };
-  { op = OP_GRAPH_KERNEL; code = 0x3B; name = "OP_GRAPH_KERNEL"; mnemonic = "GRAPH_KERNEL"; pillar = 3; allowed_flags = 0x1; valid_subop_mask = 0x1FFF; morsel_role = Morsel_forbidden };
+  { op = OP_GRAPH_KERNEL; code = 0x3B; name = "OP_GRAPH_KERNEL"; mnemonic = "GRAPH_KERNEL"; pillar = 3; allowed_flags = 0x1; valid_subop_mask = 0xFFFF; morsel_role = Morsel_forbidden };
   { op = OP_LOAD_COLUMN; code = 0x40; name = "OP_LOAD_COLUMN"; mnemonic = "LOAD_COLUMN"; pillar = 4; allowed_flags = 0x0; valid_subop_mask = 0x0003; morsel_role = Morsel_forbidden };
   { op = OP_GATHER_NODE_ATTR; code = 0x41; name = "OP_GATHER_NODE_ATTR"; mnemonic = "GATHER_NODE_ATTR"; pillar = 4; allowed_flags = 0x1; valid_subop_mask = 0x0007; morsel_role = Morsel_body_ok };
   { op = OP_GATHER_EDGE_ATTR; code = 0x42; name = "OP_GATHER_EDGE_ATTR"; mnemonic = "GATHER_EDGE_ATTR"; pillar = 4; allowed_flags = 0x1; valid_subop_mask = 0x0003; morsel_role = Morsel_body_ok };
@@ -1350,6 +1350,9 @@ module Subop = struct
       | TopoSort
       | Lpa
       | MsfBoruvka
+      | PprAcl
+      | LinkPredCn
+      | LinkPredJaccard
 
     let to_int : t -> int = function
       | CcAfforest -> 0
@@ -1365,6 +1368,9 @@ module Subop = struct
       | TopoSort -> 10
       | Lpa -> 11
       | MsfBoruvka -> 12
+      | PprAcl -> 13
+      | LinkPredCn -> 14
+      | LinkPredJaccard -> 15
 
     let of_int : int -> t option = function
       | 0 -> Some CcAfforest
@@ -1380,6 +1386,9 @@ module Subop = struct
       | 10 -> Some TopoSort
       | 11 -> Some Lpa
       | 12 -> Some MsfBoruvka
+      | 13 -> Some PprAcl
+      | 14 -> Some LinkPredCn
+      | 15 -> Some LinkPredJaccard
       | _ -> None
   end
 

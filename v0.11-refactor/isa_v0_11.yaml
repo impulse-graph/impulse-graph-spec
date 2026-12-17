@@ -748,7 +748,7 @@ opcodes:
     pillar: 3
     allowed_flags: 0x1
     morsel_role: forbidden
-    banks: { dst: SUBOP_DEP, s1: SUBOP_DEP, s2: NONE, s3: MASK_F }
+    banks: { dst: SUBOP_DEP, s1: SUBOP_DEP, s2: SUBOP_DEP, s3: MASK_F }
     imm_layout: U16_PAIR
     sets_vm_flags: [ZF]
     subops:
@@ -765,6 +765,9 @@ opcodes:
       10: topo_sort
       11: lpa
       12: msf_boruvka
+      13: ppr_acl
+      14: link_pred_cn
+      15: link_pred_jaccard
 
   # --- Pillar 4: Columnar Vectors, Split Math, 3VL, Strings, Indices & Collect (0x40 - 0x57) ---
   - code: 0x40

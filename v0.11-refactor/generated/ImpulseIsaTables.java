@@ -382,6 +382,9 @@ public final class ImpulseIsaTables {
     public static final int SUBOP_GRAPH_KERNEL_TOPO_SORT = 10;
     public static final int SUBOP_GRAPH_KERNEL_LPA = 11;
     public static final int SUBOP_GRAPH_KERNEL_MSF_BORUVKA = 12;
+    public static final int SUBOP_GRAPH_KERNEL_PPR_ACL = 13;
+    public static final int SUBOP_GRAPH_KERNEL_LINK_PRED_CN = 14;
+    public static final int SUBOP_GRAPH_KERNEL_LINK_PRED_JACCARD = 15;
     public static final int SUBOP_LOAD_COLUMN_NODE_ATTR = 0;
     public static final int SUBOP_LOAD_COLUMN_EDGE_ATTR = 1;
     public static final int SUBOP_GATHER_NODE_ATTR_VEC = 0;
@@ -696,7 +699,7 @@ public final class ImpulseIsaTables {
         register(OP_MORSEL_END, 3, 0x0, 0x0001, MORSEL_END_ONLY, "OP_MORSEL_END", "MORSEL_END");
         register(OP_SAMPLE_NEIGHBORS, 3, 0x0, 0x000F, MORSEL_FORBIDDEN, "OP_SAMPLE_NEIGHBORS", "SAMPLE_NEIGHBORS");
         register(OP_HAS_TOPOLOGY, 3, 0x0, 0x03FF, MORSEL_FORBIDDEN, "OP_HAS_TOPOLOGY", "HAS_TOPOLOGY");
-        register(OP_GRAPH_KERNEL, 3, 0x1, 0x1FFF, MORSEL_FORBIDDEN, "OP_GRAPH_KERNEL", "GRAPH_KERNEL");
+        register(OP_GRAPH_KERNEL, 3, 0x1, 0xFFFF, MORSEL_FORBIDDEN, "OP_GRAPH_KERNEL", "GRAPH_KERNEL");
         register(OP_LOAD_COLUMN, 4, 0x0, 0x0003, MORSEL_FORBIDDEN, "OP_LOAD_COLUMN", "LOAD_COLUMN");
         register(OP_GATHER_NODE_ATTR, 4, 0x1, 0x0007, MORSEL_BODY_OK, "OP_GATHER_NODE_ATTR", "GATHER_NODE_ATTR");
         register(OP_GATHER_EDGE_ATTR, 4, 0x1, 0x0003, MORSEL_BODY_OK, "OP_GATHER_EDGE_ATTR", "GATHER_EDGE_ATTR");
