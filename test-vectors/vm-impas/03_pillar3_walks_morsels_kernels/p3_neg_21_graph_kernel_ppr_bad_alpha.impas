@@ -1,0 +1,14 @@
+; {{EXPECT: STATUS = IMPULSE_VM_ERR_INVALID_OPERAND}}
+; {{EXPECT: PC = 3}}
+
+.data
+  .domain 0 name="Node" count=3 width=u16
+  .relation 0 name="E" src_dom=0 tgt_dom=0
+  .csr_inline rel=0 offsets=[0, 1, 2, 2] targets=[1, 2]
+  .param 0 type=frontier dom=0 values=[0]
+
+.code
+  LOAD_PARAM.frontier F0, param=0, dom=0
+  LOAD_CONST.f64.ext R0, 0.0
+  GRAPH_KERNEL.ppr_acl V0, F0, R0, rel=0, eps=2
+  HALT

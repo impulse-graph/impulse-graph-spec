@@ -1,0 +1,4 @@
+; {{EXPECT: STATUS = IMPULSE_VM_ERR_INVALID_OPERAND}}
+; {{EXPECT: PC = 0}}
+; {{RAW_WORDS: 0x0000000000002D3B}}
+; Static validator rejection: GRAPH_KERNEL.ppr_acl (0x3B, subop=13) with disallowed flag 0x2
