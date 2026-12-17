@@ -274,12 +274,16 @@ def resolve_banks(op: dict[str, Any], subop: int, flags: int) -> dict[str, str]:
         else:
             res["dst"], res["s1"] = "V", "V"
     elif code == 0x3B:  # GRAPH_KERNEL
-        if subop in (0, 1, 4):
-            res["dst"] = "V"
+        if subop in (0, 1, 4, 9, 10, 11):
+            res["dst"], res["s1"] = "V", "NONE"
         elif subop == 2:
-            res["dst"] = "F"
-        elif subop == 3:
-            res["dst"] = "R"
+            res["dst"], res["s1"] = "F", "NONE"
+        elif subop in (3, 12):
+            res["dst"], res["s1"] = "R", "NONE"
+        elif subop in (5, 6, 7):  # bfs_levels, bfs_parent, sssp_delta
+            res["dst"], res["s1"] = "V", "F"
+        elif subop == 8:  # pagerank_pull
+            res["dst"], res["s1"] = "V", "R"
     elif code == 0x41:  # GATHER_NODE_ATTR
         if subop == 0:
             res["dst"], res["s1"] = "V", "V"
@@ -1032,7 +1036,7 @@ class ImpAsm:
                     hi = _parse_int_or_float_bits(kv_tokens.pop(hi_key), "int", line_no) if hi_key else 0
                 else:
                     lo_key = next((k for k in ("rel", "dom", "lo") if k in kv_tokens), None)
-                    hi_key = next((k for k in ("attr", "k", "idx", "hi") if k in kv_tokens), None)
+                    hi_key = next((k for k in ("attr", "k", "idx", "depth", "iters", "hi") if k in kv_tokens), None)
                     if lo_key:
                         lo = _parse_int_or_float_bits(kv_tokens.pop(lo_key), "int", line_no)
                     if hi_key:

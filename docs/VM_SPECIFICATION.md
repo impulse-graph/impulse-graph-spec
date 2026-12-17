@@ -549,9 +549,10 @@ Any implementation of the ImpulseVM query interpreter **MUST** conform to the fo
 - **Intra-Instruction Parallelization**: Parallelization **MUST** be strictly confined to the loop internals of single heavy traversal or matrix opcodes (e.g., `OP_CSR_WALK`, `OP_CSC_WALK`, `OP_MXV`). Loop chunks **MAY** be dispatched to multiple worker threads (e.g., via OpenMP `#pragma omp parallel for`) when the frontier or workload exceeds a compiler-defined size threshold.
 
 ### 7.3 Concurrency Control (`max_dop`)
-- **Parallelism Setting**: The VM context **MUST** allow configuring a maximum degree of parallelism (`max_dop`). 
-- **Sequential Safety Check**: If `max_dop` is configured to `1` (single-threaded mode), the interpreter **MUST** execute standard, sequential loop bodies without using atomic instructions (e.g., `bitset_add` instead of `bitset_add_atomic`) to bypass CPU-level hardware synchronization overhead.
-- **OP_SET_MAX_DOP Execution**: The instruction `OP_SET_MAX_DOP` (`0x75`) **SHALL** dynamically update the context's thread worker count for subsequent instruction iterations.
+- **Parallelism Setting**: The VM context **MUST** allow configuring a maximum degree of parallelism (`max_dop`, clamped to `[1, 64]`).
+- **Sequential Safety Check**: If `max_dop` is configured to `1` (single-threaded mode), the interpreter **MUST** execute standard, sequential loop bodies without atomic instructions to avoid synchronization overhead.
+- **OP_SET_MAX_DOP Execution**: The instruction `OP_SET_MAX_DOP` (`0x14` in v0.11; legacy `0x75`) **SHALL** dynamically update the context's thread worker count for subsequent instruction iterations.
+- **Parallel Kernels & Determinism Contract**: When `max_dop > 1`, intra-instruction parallel execution applies to `OP_GRAPH_KERNEL` (`cc_afforest`, `tri_count_total`, `tri_count_vec`) and `OP_WALK` (Beamer DOBFS bottom-up CSC pull pass). C++ uses a zero-heap persistent worker pool (`VmParallelPool`); Java uses `ForkJoinPool.commonPool()` with `VarHandle` atomics. Results **MUST** be bit-identical across all `max_dop` values (`1..64`).
 
 ### 7.4 Register Frame Windowing
 - **Recursive Integrity**: Subroutines (`OP_CALL`, `OP_RET`) **MUST** protect register contexts. Subroutine recursion (e.g., evaluating nested ReBAC transitivities or recursive traversals) **MUST** implement register frame windowing or context state stacking to prevent sibling subroutines from overwriting the registers of caller frames.
@@ -563,4 +564,14 @@ Any implementation of the ImpulseVM query interpreter **MUST** conform to the fo
 ### 7.6 Caller-Assigned Result Buffers
 - **FFM Zero-Copy Collection**: Output materialization opcodes (`OP_COLLECT_BITSET`, `OP_COLLECT_ARRAY`, `OP_COLLECT_VALUE_MAP`) **MUST NOT** allocate memory buffers to return results to the client.
 - **In-Place Writes**: The caller **MUST** pre-allocate and pass the target memory destination buffers (such as Java FFM off-heap `MemorySegment` pointers or C array pointers) to the VM. The interpreter **MUST** write elements directly into these caller-assigned buffers in-place.
+- **64-Byte Aligned Output Serialization (`impulse_vm_serialize_outputs_aligned`)**: When writing terminal `OP_COLLECT` vectors into a caller-owned `result_buf`, `impulse_vm_serialize_outputs_aligned` lays out a directory header followed by 64-byte aligned payload blocks, readable in-place via `impulse_vm_result_buf_get_output` with zero copies.
+
+### 7.7 Vector Sidecars, Composite Overlays & Lazy Parameter Loading (v0.11)
+- **Zero-Copy Sidecar & Sub-Slab Views**: Callers MAY bind external typed arrays as `OP_LOAD_PARAM` vector parameters (`kMaxParams = 256`) or attach them via `impulse_sidecar_open_raw_range` (sub-range of a packed slab file) and `impulse_sidecar_from_slice` (`impulse_slice_view_t`).
+- **Parameter Flags & Alignment**:
+  - `IMPULSE_VM_PARAM_FLAG_RELATION_BOUND` (`0x10`): Validates vector length against the bound relation's `edge_count` (e.g., dynamic edge weights).
+  - `IMPULSE_VM_PARAM_FLAG_STRICT_ALIGN_64` (`0x20`): Rejects non-64-byte-aligned `data_ptr` with `IMPULSE_VM_ERR_ALIGNMENT` (`-16`).
+- **Dynamic Edge Weights in `OP_SPMV` (`:weight-vec`)**: `OP_SPMV` (`0x34`) reserves `attr_id ∈ [0xFFE0, 0xFFEF]` as virtual vector-register sentinels mapping to `V0..V15`, allowing sidecar or computed relation-sized weight vectors to drive `OP_SPMV` without mutating the base `.imps` snapshot.
+- **Composite Snapshot Overlays (`impulse_composite_builder_t`)**: Immutable composite views MAY overlay node/edge attributes (P2) or mount virtual CSR/CSC relations (P3) on top of a base `impulse_snapshot_t` without copying base topology. Base mmap backing and attached sidecar handles are atomically reference-counted so closing the base snapshot or sidecar handles while a composite view is live is UAF-safe.
+- **Lazy `OP_LOAD_PARAM`**: `ImpScmCompiler` (with `kOPT_REGISTER_REUSE` enabled) emits `OP_LOAD_PARAM` for vector parameters lazily on reference rather than eagerly in the prologue, lifting the vector `$param` ceiling from 16 to `kMaxParams` (`256`).
 
