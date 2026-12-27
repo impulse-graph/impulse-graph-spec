@@ -83,6 +83,7 @@ type opcode =
   | OP_MAP_DENSE_TO_KEYS
   | OP_COLLECT
   | OP_VEC_DECIMAL_ALU
+  | OP_VEC_LUT2D
   | OP_LANE_INIT_SEEDS
   | OP_LANE_INIT_GROUPS
   | OP_LANE_WALK
@@ -188,6 +189,7 @@ let all_opcode_meta : opcode_meta list = [
   { op = OP_MAP_DENSE_TO_KEYS; code = 0x56; name = "OP_MAP_DENSE_TO_KEYS"; mnemonic = "MAP_DENSE_TO_KEYS"; pillar = 4; allowed_flags = 0x0; valid_subop_mask = 0x0007; morsel_role = Morsel_forbidden };
   { op = OP_COLLECT; code = 0x57; name = "OP_COLLECT"; mnemonic = "COLLECT"; pillar = 4; allowed_flags = 0x1; valid_subop_mask = 0x001F; morsel_role = Morsel_forbidden };
   { op = OP_VEC_DECIMAL_ALU; code = 0x58; name = "OP_VEC_DECIMAL_ALU"; mnemonic = "VEC_DECIMAL_ALU"; pillar = 4; allowed_flags = 0x3; valid_subop_mask = 0xFFFF; morsel_role = Morsel_body_ok };
+  { op = OP_VEC_LUT2D; code = 0x59; name = "OP_VEC_LUT2D"; mnemonic = "VEC_LUT2D"; pillar = 4; allowed_flags = 0xB; valid_subop_mask = 0x000F; morsel_role = Morsel_body_ok };
   { op = OP_LANE_INIT_SEEDS; code = 0x60; name = "OP_LANE_INIT_SEEDS"; mnemonic = "LANE_INIT_SEEDS"; pillar = 5; allowed_flags = 0x0; valid_subop_mask = 0x0003; morsel_role = Morsel_forbidden };
   { op = OP_LANE_INIT_GROUPS; code = 0x61; name = "OP_LANE_INIT_GROUPS"; mnemonic = "LANE_INIT_GROUPS"; pillar = 5; allowed_flags = 0x4; valid_subop_mask = 0x0001; morsel_role = Morsel_forbidden };
   { op = OP_LANE_WALK; code = 0x63; name = "OP_LANE_WALK"; mnemonic = "LANE_WALK"; pillar = 5; allowed_flags = 0x5; valid_subop_mask = 0x03FF; morsel_role = Morsel_forbidden };
@@ -277,6 +279,7 @@ let code_of_opcode : opcode -> int = function
   | OP_MAP_DENSE_TO_KEYS -> 0x56
   | OP_COLLECT -> 0x57
   | OP_VEC_DECIMAL_ALU -> 0x58
+  | OP_VEC_LUT2D -> 0x59
   | OP_LANE_INIT_SEEDS -> 0x60
   | OP_LANE_INIT_GROUPS -> 0x61
   | OP_LANE_WALK -> 0x63
@@ -2202,6 +2205,27 @@ module Subop = struct
       | 13 -> Some RoundScale
       | 14 -> Some TruncScale
       | 15 -> Some MulDivSafeR
+      | _ -> None
+  end
+
+  module VecLut2d = struct
+    type t =
+      | SingleClamp
+      | SingleExtrap
+      | IndexedClamp
+      | IndexedExtrap
+
+    let to_int : t -> int = function
+      | SingleClamp -> 0
+      | SingleExtrap -> 1
+      | IndexedClamp -> 2
+      | IndexedExtrap -> 3
+
+    let of_int : int -> t option = function
+      | 0 -> Some SingleClamp
+      | 1 -> Some SingleExtrap
+      | 2 -> Some IndexedClamp
+      | 3 -> Some IndexedExtrap
       | _ -> None
   end
 

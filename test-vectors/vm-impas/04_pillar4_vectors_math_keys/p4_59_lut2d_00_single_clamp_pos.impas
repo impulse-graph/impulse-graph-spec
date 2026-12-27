@@ -1,0 +1,15 @@
+; {{EXPECT: STATUS = IMPULSE_VM_OK}}
+; {{EXPECT: COLLECT_0 = [3.0, 2.0, 6.0, null]}}
+
+.data
+  .param 0 type=f64_vec values=[1.0, -1.0, 5.0, null]
+  .param 1 type=f64_vec values=[2.0, 2.0, 6.0, 1.0]
+  .param 2 type=f64_vec values=[2.0, 3.0, 13.0, 2.0, 2.0, 0.0, 2.0, 0.0, 4.0, 0.0, 4.0, 2.0, 6.0, 1.0, 1.0, 0.0, 0.0, 42.0]
+
+.code
+  LOAD_PARAM.vec             V0, param=0, type=f64
+  LOAD_PARAM.vec             V1, param=1, type=f64
+  LOAD_PARAM.vec             V2, param=2, type=f64
+  VEC_LUT2D.single_clamp.ext V3, V0, V1, lut=V2, lo=0
+  COLLECT.vec                V3, out=0
+  HALT

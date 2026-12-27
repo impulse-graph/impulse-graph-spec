@@ -1,0 +1,17 @@
+; {{EXPECT: STATUS = IMPULSE_VM_OK}}
+; {{EXPECT: COLLECT_0 = [0.5, 16.5, 17.0, 0.0]}}
+; 18x2 LUT (M=18 > 16 exercises binary-search bracket path, N=2)
+; X = [0,1,...,17], Y = [0,1], Z(i,j) = i + j*0 (so Z(x,y) = x clamped to [0,17])
+
+.data
+  .param 0 type=f64_vec values=[0.5, 16.5, 25.0, -3.0]
+  .param 1 type=f64_vec values=[0.5, 0.5, 0.5, 0.5]
+  .param 2 type=f64_vec values=[1.0, 2.0, 18.0, 2.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0, 4.0, 4.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0, 9.0, 9.0, 10.0, 10.0, 11.0, 11.0, 12.0, 12.0, 13.0, 13.0, 14.0, 14.0, 15.0, 15.0, 16.0, 16.0, 17.0, 17.0]
+
+.code
+  LOAD_PARAM.vec             V0, param=0, type=f64
+  LOAD_PARAM.vec             V1, param=1, type=f64
+  LOAD_PARAM.vec             V2, param=2, type=f64
+  VEC_LUT2D.single_clamp.ext V3, V0, V1, lut=V2, lo=0
+  COLLECT.vec                V3, out=0
+  HALT

@@ -7,7 +7,7 @@ public final class ImpulseIsaTables {
 
     public static final int IMPB_MAGIC = 0x494D5042;
     public static final int IMPB_VERSION = 11;
-    public static final int ACTIVE_OPCODE_COUNT = 80;
+    public static final int ACTIVE_OPCODE_COUNT = 81;
 
     // Global Modifier Flags (high nibble of Byte 1)
     public static final int FLAG_MASKED_S3  = 0x1;
@@ -127,6 +127,7 @@ public final class ImpulseIsaTables {
     public static final int OP_MAP_DENSE_TO_KEYS = 0x56;
     public static final int OP_COLLECT = 0x57;
     public static final int OP_VEC_DECIMAL_ALU = 0x58;
+    public static final int OP_VEC_LUT2D = 0x59;
     public static final int OP_LANE_INIT_SEEDS = 0x60;
     public static final int OP_LANE_INIT_GROUPS = 0x61;
     public static final int OP_LANE_WALK = 0x63;
@@ -581,6 +582,10 @@ public final class ImpulseIsaTables {
     public static final int SUBOP_VEC_DECIMAL_ALU_ROUND_SCALE = 13;
     public static final int SUBOP_VEC_DECIMAL_ALU_TRUNC_SCALE = 14;
     public static final int SUBOP_VEC_DECIMAL_ALU_MUL_DIV_SAFE_R = 15;
+    public static final int SUBOP_VEC_LUT2D_SINGLE_CLAMP = 0;
+    public static final int SUBOP_VEC_LUT2D_SINGLE_EXTRAP = 1;
+    public static final int SUBOP_VEC_LUT2D_INDEXED_CLAMP = 2;
+    public static final int SUBOP_VEC_LUT2D_INDEXED_EXTRAP = 3;
     public static final int SUBOP_LANE_INIT_SEEDS_AUTO_WIDTH = 0;
     public static final int SUBOP_LANE_INIT_SEEDS_FORCE_W64 = 1;
     public static final int SUBOP_LANE_INIT_GROUPS_GROUPS = 0;
@@ -725,6 +730,7 @@ public final class ImpulseIsaTables {
         register(OP_MAP_DENSE_TO_KEYS, 4, 0x0, 0x0007, MORSEL_FORBIDDEN, "OP_MAP_DENSE_TO_KEYS", "MAP_DENSE_TO_KEYS");
         register(OP_COLLECT, 4, 0x1, 0x001F, MORSEL_FORBIDDEN, "OP_COLLECT", "COLLECT");
         register(OP_VEC_DECIMAL_ALU, 4, 0x3, 0xFFFF, MORSEL_BODY_OK, "OP_VEC_DECIMAL_ALU", "VEC_DECIMAL_ALU");
+        register(OP_VEC_LUT2D, 4, 0xB, 0x000F, MORSEL_BODY_OK, "OP_VEC_LUT2D", "VEC_LUT2D");
         register(OP_LANE_INIT_SEEDS, 5, 0x0, 0x0003, MORSEL_FORBIDDEN, "OP_LANE_INIT_SEEDS", "LANE_INIT_SEEDS");
         register(OP_LANE_INIT_GROUPS, 5, 0x4, 0x0001, MORSEL_FORBIDDEN, "OP_LANE_INIT_GROUPS", "LANE_INIT_GROUPS");
         register(OP_LANE_WALK, 5, 0x5, 0x03FF, MORSEL_FORBIDDEN, "OP_LANE_WALK", "LANE_WALK");

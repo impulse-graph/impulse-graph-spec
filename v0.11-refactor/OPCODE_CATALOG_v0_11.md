@@ -1842,6 +1842,19 @@
 
 ---
 
+### `0x59` — `OP_VEC_LUT2D`
+
+* **Mnemonic**: `VEC_LUT2D` | **Pillar**: 4 | **Morsel Role**: `body_ok` | **Allowed Flags**: `0xB` (`.ext` required; optional `.mask`, `.scalar`) | **VM Flags**: `ZF`
+* **Encoding**: 128-bit (`FLAG_EXTENDED` required).
+  * **Word 0**: `dst = V_out`, `s1 = V_x`, `s2 = V_y` (or `R_y` if `.scalar`), `s3 = F_mask` (if `.mask`, else `0` MBZ), `imm16_lo = table_id` (subops `0..1`; `0` MBZ on `2..3`), `imm16_hi = 0` MBZ.
+  * **Word 1 (`0xFF OP_EXTENSION_PAYLOAD`)**: `imm32_hi[3:0] = s_lut` (`V_lut`), `imm32_hi[7:4] = s_tbl_id` (`V_tbl_id` on subops `2..3`; `0` MBZ on `0..1`), `imm32_hi[31:8] = 0` MBZ.
+* **Subops**:
+  * `0` `single_clamp`: Evaluate `V_lut[imm16_lo]` with axis-bounds clamping.
+  * `1` `single_extrap`: Evaluate `V_lut[imm16_lo]` with linear axis-bounds extrapolation.
+  * `2` `indexed_clamp`: Evaluate per-element `V_lut[V_tbl_id[i]]` with clamping (negative or `NULL` table ID yields `NULL`).
+  * `3` `indexed_extrap`: Evaluate per-element `V_lut[V_tbl_id[i]]` with linear extrapolation (negative or `NULL` table ID yields `NULL`).
+* **Self-Describing `V_lut` Slab**: `V_lut[0] = num_tables`, `V_lut[1..num_tables] = offset[t]`; each table at `base = offset[t]` stores `M, N` (`1 <= M, N <= 256`, `M * N <= 65536`), strictly increasing finite `X[0..M-1]` and `Y[0..N-1]`, and row-major `Z[M * N]`. Bilinear evaluation uses exact non-FMA IEEE-754 order `r0 = z00 + tx * (z10 - z00)`, `r1 = z01 + tx * (z11 - z01)`, `out = r0 + ty * (r1 - r0)`.
+
 ## Pillar 5 — Multi-Lane Bit-Sliced Execution & Vector ANN (`0x60`–`0x6A`)
 
 ---

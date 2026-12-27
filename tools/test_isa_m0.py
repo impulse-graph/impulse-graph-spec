@@ -66,6 +66,8 @@ def _is_valid_combo(op: dict[str, Any], subop: int, flags: int) -> bool:
             return False
         if 7 <= subop <= 14 and (flags & FLAG_SCALAR):
             return False
+    if code == 0x59:  # VEC_LUT2D
+        return bool(flags & FLAG_EXT)
     if code == 0x6C and subop in (3, 8) and (flags & FLAG_SCALAR):
         return False
     return True
@@ -130,6 +132,12 @@ def _synth_instruction_source(op: dict[str, Any], subop: int, flags: int) -> str
             operands.append("slot=5")
         elif code == 0x38:
             pass  # MORSEL_END auto-fills hdr_dist
+        elif code == 0x59:
+            operands.append("lut=V5")
+            if subop in (2, 3):
+                operands.append("tbl=V6")
+            else:
+                operands.append("lo=3")
         else:
             operands.append("lo=3")
     elif imm_layout == "U16_HI":
@@ -160,10 +168,10 @@ class TestIsaM0Exhaustive(unittest.TestCase):
         cls.active_ops = [op for op in cls.isa["opcodes"] if op["code"] != 0xFF]
 
     def test_01_yaml_freeze_invariants(self) -> None:
-        self.assertEqual(len(self.active_ops), 80)
-        self.assertEqual(len(self.isa["opcodes"]), 81)
+        self.assertEqual(len(self.active_ops), 81)
+        self.assertEqual(len(self.isa["opcodes"]), 82)
         total_subops = sum(len(op["subops"]) for op in self.isa["opcodes"])
-        self.assertEqual(total_subops, 494)
+        self.assertEqual(total_subops, 509)
 
     def test_02_codegen_zero_drift(self) -> None:
         drifts = generate_all(check=True)
@@ -244,7 +252,7 @@ class TestIsaM0Exhaustive(unittest.TestCase):
         """Sweep all 256 Byte-0 codes and all 16 subop slots for every active opcode."""
         defined_codes = {op["code"] for op in self.isa["opcodes"]}
         unassigned = [c for c in range(256) if c not in defined_codes]
-        self.assertEqual(len(unassigned), 175)
+        self.assertEqual(len(unassigned), 174)
 
         # All 177 unassigned opcodes rejected
         for c in unassigned:
@@ -273,7 +281,7 @@ class TestIsaM0Exhaustive(unittest.TestCase):
                     with self.assertRaises(AsmError):
                         self.asm.disassemble([encode_word(op["code"], 0, s, 0, 0, 0, 0, 0)])
                     invalid_subop_checks += 1
-        self.assertEqual(invalid_subop_checks, 80 * 16 - 493)
+        self.assertEqual(invalid_subop_checks, 81 * 16 - 508)
 
     def test_08_exhaustive_morsel_scope_and_register_alias_matrix(self) -> None:
         """Exhaustively verify morsel role restrictions and F8..15/V8..15 vs MF0..7/M0..7 rules."""
